@@ -1,58 +1,62 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "primary_source": {
     "name": "OECD Inter-Country Input-Output (ICIO) Tables, 2026 edition (year 2024)",
     "oecd_url": "https://oe.cd/icio",
+    "repackaging": "Lila Ballav Bhusal (Yokohama National University), third-party R/RDS repackaging at Zenodo record 25008797",
     "zenodo_record": "https://zenodo.org/records/25008797",
     "license": "CC-BY-4.0",
-    "source_rds_sha256": "17b26f1da0d755b6ad89d2ec472e16a5215fc17a7ad507718954d790d1ff02be"
+    "source_rds_md5": "c779f45c0907512e7e26ad492084ae9e",
+    "source_rds_sha256": "17b26f1da0d755b6ad89d2ec472e16a5215fc17a7ad507718954d790d1ff02be",
+    "source_meta_rds_md5": "a5f248737a4165528009ad5615221263",
+    "source_meta_rds_sha256": "0bfa816604dcb5cb7574d32a8561c7249d8d2e607fc155b9bf3bb03791857e45"
   },
   "files": [
     {
       "file": "data/icio2026_dek1s_96.bin",
       "size_bytes": 445512,
-      "sha256": "4604fc9882aa7bb4b6828e00dd274502e008be2785a18540d9dcf86a9006107f",
+      "sha256": "e2685af02536a2b95a8a1fb201e346601a77af4dd60c833e0dbb03cafd5bb245",
       "N": 96,
       "S": 1,
       "M": 5,
       "has_io": false,
-      "description": "OECD ICIO 2026 (2024) 96-economy 1-sector DEK (2008), 5 policy scenarios"
+      "description": "OECD ICIO 2026 (2024) 96-economy 1-sector DEK (2008) in Leontief TiVA value added (world GDP = $105.97T), 5 illustrative iceberg scenarios"
     },
     {
-      "file": "data/icio2026_cp20s_65.bin",
-      "size_bytes": 3610064,
-      "sha256": "1adc01e119263f7b40c1d865110883611eed933b68a91353cb5a05896415a1f2",
-      "N": 65,
+      "file": "data/icio2026_cp20s_70.bin",
+      "size_bytes": 4167744,
+      "sha256": "3ba12e56bb683b23be7165b6f436fcc8627eda4b77cc0110556b003a8451a34a",
+      "N": 70,
       "S": 20,
       "M": 4,
       "has_io": true,
-      "description": "OECD ICIO 2026 (2024) 65-economy x 20-sector Caliendo-Parro (2015) with I-O linkages, 4 scenarios"
+      "description": "OECD ICIO 2026 (2024) 70-economy (all 27 EU27 + BGD + 41 + ROW) x 20-sector Caliendo-Parro (2015) with I-O linkages, 4 illustrative iceberg scenarios"
     },
     {
       "file": "data/icio2026_dek1s_96_grid100.bin",
       "size_bytes": 7449672,
-      "sha256": "e1964b48dc5da0f574059cd1d278e09c67f886b857660242d21411c8714eb723",
+      "sha256": "03053e72e3410b93a06dbfb76ae13bb2a67fc47f9fbf79ab13583772b2dba960",
       "N": 96,
       "S": 1,
       "M": 100,
       "has_io": false,
-      "description": "OECD ICIO 2026 (2024) 96-economy 1-sector DEK (2008), 100-scenario US tariff sweep"
+      "description": "OECD ICIO 2026 (2024) 96-economy 1-sector DEK (2008, TiVA VA), 100-scenario US iceberg sweep"
     },
     {
       "file": "data/icio2026_cp50s_96.bin",
       "size_bytes": 9371600,
-      "sha256": "96a4b92d3c9d8ff8fa01ed856415746ff1969db4184fd9bfbeed8880c396d83c",
+      "sha256": "ffd414609a8c01923ca66791660260406945ca18481bffb6a1cc5b1e3a503307",
       "N": 96,
       "S": 50,
       "M": 1,
       "has_io": true,
-      "description": "Full OECD ICIO 2026 (2024) 96-economy x 50-industry Caliendo-Parro (2015) (460,800-double bilateral trade-share tensor), combined US + Bangladesh LDC shock"
+      "description": "Full OECD ICIO 2026 (2024) 96-economy x 50-industry Caliendo-Parro (2015) (460,800-double bilateral trade-share tensor), combined US + Bangladesh EU27 iceberg shock"
     },
     {
       "file": "data/metadata.json",
-      "size_bytes": 12574,
-      "sha256": "c699a8f48164d32f8e89d53178e75f081baca5ac4d4df18a0a1580565db4a65e",
-      "description": "Economy, sector, elasticity, and scenario metadata for OECD ICIO 2026 datasets"
+      "size_bytes": 15748,
+      "sha256": "68541b9a771ba0cde03989d41a16e7e13e9063df08ded6ad574aa62fad1706d6",
+      "description": "Economy, sector, elasticity crosswalk, and scenario metadata for ICIO 2026"
     }
   ]
 }

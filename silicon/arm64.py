@@ -861,8 +861,12 @@ class Arm64Asm:
         """FMIN Vd.2D, Vn.2D, Vm.2D."""
         self.emit(0x4EE0F400 | (_check_reg(vm) << 16) | (_check_reg(vn) << 5) | _check_reg(vd))
 
+    def fmax_d(self, dd: int, dn: int, dm: int) -> None:
+        """FMAX Dd, Dn, Dm (IEEE-754 scalar FP64 max; propagates NaN)."""
+        self.emit(0x1E604800 | (_check_reg(dm) << 16) | (_check_reg(dn) << 5) | _check_reg(dd))
+
     def fmaxnm_d(self, dd: int, dn: int, dm: int) -> None:
-        """FMAXNM Dd, Dn, Dm (scalar FP64 max)."""
+        """FMAXNM Dd, Dn, Dm (scalar FP64 max-number)."""
         self.emit(0x1E606800 | (_check_reg(dm) << 16) | (_check_reg(dn) << 5) | _check_reg(dd))
 
     def mrs_cntvct(self, xt: int) -> None:

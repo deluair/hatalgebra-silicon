@@ -1,19 +1,30 @@
 {
   "source": "OECD Inter-Country Input-Output (ICIO) Tables, 2026 edition (year 2024)",
+  "repackaging": "Third-party R/RDS repackaging by Lila Ballav Bhusal (Yokohama National University), Zenodo record 25008797 (https://zenodo.org/records/25008797), CC-BY-4.0",
   "source_url": "https://zenodo.org/records/25008797",
   "oecd_url": "https://oe.cd/icio",
   "license": "CC-BY-4.0",
   "units": "USD millions, current basic prices",
+  "accounting_reconciliation": {
+    "inventory_changes_excluded": true,
+    "negative_non_invnt_fd_cells_clamped": 0,
+    "negative_intermediate_cells": 0,
+    "raw_50s_intermediate_exceeds_output_cells": 7,
+    "raw_50s_va_floor_cells_beta_lt_0_05": 29,
+    "world_value_added_usd_trillions": 105.973165,
+    "world_gross_output_usd_trillions": 214.724484
+  },
   "datasets": {
     "icio2026_dek1s_96": {
       "N": 96,
       "S": 1,
       "M": 5,
+      "calibration": "Exact Leontief Trade-in-Value-Added (TiVA = V (I-A)^-1 FD) from reconciled 96x50 OECD ICIO 2026; world VA = $105.973T (beta = 1)",
       "theta": [
         4.0
       ],
-      "theta_source": "Simonovska & Waugh (2014, JIE) / Dekle-Eaton-Kortum (2008, AER) canonical theta=4.0",
-      "deficit_treatment": "Nominal trade imbalances D_i fixed in world-GDP numeraire units",
+      "theta_source": "Simonovska & Waugh (2014, JIE) benchmark theta = 4.0 (Dekle, Eaton & Kortum 2008, IMF Staff Papers used theta = 8.28)",
+      "deficit_treatment": "Nominal trade imbalances D_i fixed in world-VA numeraire units (note: fixed nominal deficits make real welfare slightly numeraire-dependent)",
       "economies": [
         "AGO",
         "ARE",
@@ -212,14 +223,14 @@
       ],
       "scenarios": [
         "Identity (no shock)",
-        "Global +5% international iceberg shock",
-        "US 10% universal import tariff (iceberg equiv.)",
-        "US 60% China + 10% RoW import tariff (iceberg equiv.)",
-        "US-China 60% symmetric bilateral decoupling"
+        "Global +5% international iceberg trade-cost shock",
+        "US 10% universal import iceberg shock (no tariff rebate)",
+        "US 60% China + 10% RoW import iceberg shock (no tariff rebate)",
+        "US-China 60% symmetric bilateral iceberg decoupling"
       ]
     },
-    "icio2026_cp20s_65": {
-      "N": 65,
+    "icio2026_cp20s_70": {
+      "N": 70,
       "S": 20,
       "M": 4,
       "theta": [
@@ -234,11 +245,11 @@
         2.21,
         7.99,
         4.3,
-        10.6,
+        9.61,
         10.6,
         1.52,
-        1.84,
-        1.84,
+        1.01,
+        0.37,
         5.0,
         5.0,
         5.0,
@@ -253,7 +264,8 @@
             "A02",
             "A03"
           ],
-          "theta": 8.11
+          "theta": 8.11,
+          "source": "CP 2015 Table 1 Full Sample: Agriculture (8.11)"
         },
         {
           "code": "MIN",
@@ -265,7 +277,8 @@
             "B08",
             "B09"
           ],
-          "theta": 15.72
+          "theta": 15.72,
+          "source": "CP 2015 Table 1 Full Sample: Mining (15.72)"
         },
         {
           "code": "FOOD",
@@ -273,15 +286,17 @@
           "isic": [
             "C10T12"
           ],
-          "theta": 2.55
+          "theta": 2.55,
+          "source": "CP 2015 Table 1 Full Sample: Food (2.55)"
         },
         {
           "code": "TEX_RMG",
-          "name": "Textiles, wearing apparel & leather (RMG)",
+          "name": "Textiles, wearing apparel & leather (C13T15)",
           "isic": [
             "C13T15"
           ],
-          "theta": 5.56
+          "theta": 5.56,
+          "source": "CP 2015 Table 1 Full Sample: Textile (5.56; 99%-sample sensitivity = 8.10)"
         },
         {
           "code": "WOOD_PAP",
@@ -290,7 +305,8 @@
             "C16",
             "C17_18"
           ],
-          "theta": 9.95
+          "theta": 9.95,
+          "source": "Mean of CP 2015 Full Sample Wood (10.83) & Paper (9.07); split in CP50"
         },
         {
           "code": "PETRO",
@@ -298,7 +314,8 @@
           "isic": [
             "C19"
           ],
-          "theta": 15.0
+          "theta": 15.0,
+          "source": "CP 2015 Full Sample Petroleum (51.08) capped at 15.00 for large-shock stability"
         },
         {
           "code": "CHEM",
@@ -306,7 +323,8 @@
           "isic": [
             "C20"
           ],
-          "theta": 4.75
+          "theta": 4.75,
+          "source": "CP 2015 Table 1 Full Sample: Chemicals (4.75)"
         },
         {
           "code": "PHARMA",
@@ -314,7 +332,8 @@
           "isic": [
             "C21"
           ],
-          "theta": 4.75
+          "theta": 4.75,
+          "source": "Mapped to CP 2015 Full Sample Chemicals (4.75; ISIC Rev.4 split of ISIC Rev.3 div. 24)"
         },
         {
           "code": "PLAST_MIN",
@@ -323,7 +342,8 @@
             "C22",
             "C23"
           ],
-          "theta": 2.21
+          "theta": 2.21,
+          "source": "Mean of CP 2015 Full Sample Plastic (1.66) & Minerals (2.76); split in CP50"
         },
         {
           "code": "METALS",
@@ -332,7 +352,8 @@
             "C24A",
             "C24B"
           ],
-          "theta": 7.99
+          "theta": 7.99,
+          "source": "CP 2015 Table 1 Full Sample: Basic metals (7.99)"
         },
         {
           "code": "FABMET",
@@ -340,7 +361,8 @@
           "isic": [
             "C25"
           ],
-          "theta": 4.3
+          "theta": 4.3,
+          "source": "CP 2015 Table 1 Full Sample: Metal products (4.30)"
         },
         {
           "code": "ELECTRON",
@@ -348,7 +370,8 @@
           "isic": [
             "C26"
           ],
-          "theta": 10.6
+          "theta": 9.61,
+          "source": "Mean of CP 2015 Full Sample Office (12.79), Communication (7.07) & Medical (8.98)"
         },
         {
           "code": "ELEC_EQ",
@@ -356,7 +379,8 @@
           "isic": [
             "C27"
           ],
-          "theta": 10.6
+          "theta": 10.6,
+          "source": "CP 2015 Table 1 Full Sample: Electrical (10.60)"
         },
         {
           "code": "MACH",
@@ -364,7 +388,8 @@
           "isic": [
             "C28"
           ],
-          "theta": 1.52
+          "theta": 1.52,
+          "source": "CP 2015 Table 1 Full Sample: Machinery (1.52)"
         },
         {
           "code": "AUTO",
@@ -372,7 +397,8 @@
           "isic": [
             "C29"
           ],
-          "theta": 1.84
+          "theta": 1.01,
+          "source": "CP 2015 Table 1 Full Sample: Auto (1.01)"
         },
         {
           "code": "OTHTRANS",
@@ -381,7 +407,8 @@
             "C301",
             "C302T309"
           ],
-          "theta": 1.84
+          "theta": 0.37,
+          "source": "CP 2015 Table 1 Full Sample: Other transport (0.37)"
         },
         {
           "code": "OTHMFG",
@@ -389,7 +416,8 @@
           "isic": [
             "C31T33"
           ],
-          "theta": 5.0
+          "theta": 5.0,
+          "source": "CP 2015 Table 1 Full Sample: Other (5.00)"
         },
         {
           "code": "UTIL_CON",
@@ -399,7 +427,8 @@
             "E",
             "F"
           ],
-          "theta": 5.0
+          "theta": 5.0,
+          "source": "Costinot & Rodriguez-Clare (2014) services benchmark (5.00)"
         },
         {
           "code": "TRD_TRN",
@@ -413,7 +442,8 @@
             "H53",
             "I"
           ],
-          "theta": 5.0
+          "theta": 5.0,
+          "source": "Costinot & Rodriguez-Clare (2014) services benchmark (5.00)"
         },
         {
           "code": "FIN_SVC",
@@ -433,11 +463,12 @@
             "S",
             "T"
           ],
-          "theta": 5.0
+          "theta": 5.0,
+          "source": "Costinot & Rodriguez-Clare (2014) services benchmark (5.00)"
         }
       ],
-      "theta_source": "Caliendo & Parro (2015, ReStud 82(1), Table 1) for tradable goods (petroleum capped at 15.0 for large-shock stability); Costinot & Rodriguez-Clare (2014) theta=5.0 for services",
-      "deficit_treatment": "Nominal trade imbalances D_i fixed in world-VA numeraire units; iceberg shocks",
+      "theta_source": "Caliendo & Parro (2015, ReStud 82(1), Table 1, Full Sample column) consistently across all 17 tradable goods sectors (with ISIC Rev.4 crosswalk averages for WOOD_PAP, PLAST_MIN, ELECTRON, PHARMA->CHEM, and PETRO capped at 15.00 from 51.08); Costinot & Rodriguez-Clare (2014) theta=5.00 for services",
+      "deficit_treatment": "Nominal trade imbalances D_i fixed in world-VA numeraire units; illustrative iceberg trade-cost shocks (no tariff-revenue rebating)",
       "economies": [
         "AGO",
         "ARE",
@@ -455,11 +486,13 @@
         "CIV",
         "COL",
         "CRI",
+        "CYP",
         "CZE",
         "DEU",
         "DNK",
         "EGY",
         "ESP",
+        "EST",
         "FIN",
         "FRA",
         "GBR",
@@ -478,8 +511,10 @@
         "KOR",
         "LTU",
         "LUX",
+        "LVA",
         "MAR",
         "MEX",
+        "MLT",
         "MYS",
         "NGA",
         "NLD",
@@ -495,6 +530,7 @@
         "SAU",
         "SGP",
         "SVK",
+        "SVN",
         "SWE",
         "THA",
         "TUR",
@@ -522,11 +558,13 @@
         "C\u00f4te d'Ivoire",
         "Colombia",
         "Costa Rica",
+        "Cyprus (1)",
         "Czechia",
         "Germany",
         "Denmark",
         "Egypt",
         "Spain",
+        "Estonia",
         "Finland",
         "France",
         "United Kingdom",
@@ -545,8 +583,10 @@
         "Korea",
         "Lithuania",
         "Luxembourg",
+        "Latvia",
         "Morocco",
         "Mexico",
+        "Malta",
         "Malaysia",
         "Nigeria",
         "Netherlands",
@@ -562,6 +602,7 @@
         "Saudi Arabia",
         "Singapore",
         "Slovak Republic",
+        "Slovenia",
         "Sweden",
         "Thailand",
         "T\u00fcrkiye",
@@ -570,16 +611,18 @@
         "United States",
         "Viet Nam",
         "South Africa",
-        "Rest of the World (32 economies)"
+        "Rest of the World (27 ICIO areas)"
       ],
-      "eu27_members_in_65": [
+      "eu27_members_in_70": [
         "AUT",
         "BEL",
         "BGR",
+        "CYP",
         "CZE",
         "DEU",
         "DNK",
         "ESP",
+        "EST",
         "FIN",
         "FRA",
         "GRC",
@@ -589,18 +632,23 @@
         "ITA",
         "LTU",
         "LUX",
+        "LVA",
+        "MLT",
         "NLD",
         "POL",
         "PRT",
         "ROU",
         "SVK",
+        "SVN",
         "SWE"
       ],
+      "eu27_count": 27,
+      "va_floor_cells_beta_lt_0_05": 11,
       "scenarios": [
         "Identity (no shock)",
-        "Bangladesh LDC Graduation (2029): EU27 +12% RMG (C13T15) tariff shock",
-        "US 10% universal goods tariff (17 tradable goods sectors)",
-        "Combined: US 60% China + 10% RoW goods tariff + Bangladesh EU27 +12% RMG shock"
+        "Illustrative iceberg shock: Bangladesh post-LDC EU27 +12% MFN RMG/textiles/leather (C13T15) rate (UN graduation 24 Nov 2029; EU Reg. 2026/1395 3-yr EBA transition to ~Nov 2032; 12% applies if clothing safeguards suspend 9.6% Standard GSP)",
+        "Illustrative iceberg shock: US 10% universal goods friction (17 tradable goods sectors)",
+        "Illustrative combined iceberg shock: US 60% China + 10% RoW goods + Bangladesh post-LDC EU27 +12% C13T15"
       ]
     }
   }

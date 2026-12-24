@@ -3,14 +3,14 @@
 Emits a standalone, self-signed macOS ARM64 Mach-O executable (`build/silicon_hatalgebra`, <= 32 KiB)
 directly from 32-bit AArch64 instruction words with zero compiler, zero assembler, zero linker,
 zero libc, and zero libm:
-  - 1-Sector Dekle-Eaton-Kortum (2008, AER) with explicit trade deficits & world-GDP or ref numeraire
+  - 1-Sector Dekle-Eaton-Kortum (2008, IMF Staff Papers) with trade deficits & world-VA/ref numeraire
   - Multi-Sector Caliendo-Parro (2015, ReStud) with full country-specific I-O linkages (beta, gamma, alpha)
   - Batch multi-scenario tariff-grid sweeps (M >= 1 scenarios per file)
-  - Hand-encoded 128-bit NEON 2-wide FP64 exp(x) (Cody-Waite + degree-12 Horner + IEEE-754 shl.2d #52)
-    with constants hoisted in v17..v31 inside the O(N^2 S) inner loop
-  - Branchless IEEE-754 FP64 ln(x) (< 5e-16 relative error)
+  - Hand-encoded 128-bit NEON 2-wide FP64 exp(x) (exact Cody-Waite + degree-12 Horner + IEEE-754 shl.2d #52,
+    <= 3.2e-16 rel err) with constants hoisted in v12..v14, v17..v31 inside the O(N^2 S) inner loop
+  - Domain-guarded IEEE-754 FP64 ln(x) (<= 3.8e-16 relative error across [1e-300, 1e+300])
   - Direct XNU kernel syscalls (svc #0x80) and Apple Silicon CNTVCT_EL0 cycle-counter timing
-  - 17-significant-digit scientific stdout + optional binary FP64 output dump
+  - 17-significant-digit scientific stdout (with NaN/Inf guards) + optional binary FP64 output dump
 """
 
 from __future__ import annotations
@@ -78,6 +78,7 @@ CTX_CUR_TAU_M = 288
 CTX_CUR_ITERS = 296
 CTX_CUR_MAX_RES = 304
 CTX_ONE_MINUS_DAMP = 312
+CTX_NONCONV = 320
 CTX_HEADER_BYTES = 384  # 16-byte aligned reserve for context struct
 
 MAGIC_HATALG01 = int.from_bytes(b"HATALG01", "little")
@@ -449,7 +450,7 @@ def _emit_solve_dek_1s(asm: Arm64Asm, exp_lbls: dict[str, str]) -> None:
     asm.fmsub_d(0, 1, 2, 0)  # y_new[i] - w[i]*va[i]
     asm.fabs_d(0, 0)
     asm.fdiv_d(0, 0, 2)
-    asm.fmaxnm_d(6, 6, 0)
+    asm.fmax_d(6, 6, 0)  # IEEE-754 fmax propagates NaN!
     asm.add_imm(4, 4, 1)
     asm.b(r_loop)
     asm.label(r_done)
@@ -457,11 +458,25 @@ def _emit_solve_dek_1s(asm: Arm64Asm, exp_lbls: dict[str, str]) -> None:
     asm.str_d(6, 19, CTX_CUR_MAX_RES)
     asm.ldr_d(7, 19, CTX_TOL)
     asm.fcmp_d(6, 7)
-    asm.b_cond("lt", outer_done)
+    asm.b_cond("mi", outer_done)  # strictly ordered d6 < tol (FALSE on NaN/Inf!)
+
+    # Non-finite residual (NaN or +Inf) -> flag non-convergence and stop immediately
+    asm.fmov_x_d(0, 6)
+    asm.ubfx(0, 0, 52, 11)
+    asm.cmp_imm(0, 0x7FF)
+    asm.b_cond("eq", "_dek_nonconv")
+
+    # Iteration cap reached without convergence -> keep w, ln_P, max_res synchronized!
+    asm.cmp(20, 21)
+    asm.b_cond("hs", "_dek_nonconv")
 
     asm.bl("_update_wages_norm")
     asm.add_imm(20, 20, 1)
     asm.b(outer)
+
+    asm.label("_dek_nonconv")
+    asm.movz(0, 1)
+    asm.str(0, 19, CTX_NONCONV)
 
     asm.label(outer_done)
     asm.ldp_post(26, 27, SP, 16)
@@ -774,7 +789,7 @@ def _emit_solve_cp_io(asm: Arm64Asm, exp_lbls: dict[str, str]) -> None:
     asm.ldr_d(1, 15, 0)  # old ln_P[j, s]
     asm.fsub_d(1, 0, 1)
     asm.fabs_d(1, 1)
-    asm.fmaxnm_d(15, 15, 1)
+    asm.fmax_d(15, 15, 1)  # propagate NaN!
     asm.str_d(0, 15, 0)
 
     asm.add(15, 15, 22, shift_lsl=3)  # next j in ln_P (+S*8)
@@ -791,7 +806,12 @@ def _emit_solve_cp_io(asm: Arm64Asm, exp_lbls: dict[str, str]) -> None:
     asm.label("_cp_ps_done")
     asm.ldr_d_lit(0, c_ptol)
     asm.fcmp_d(15, 0)
-    asm.b_cond("lt", "_cp_p_done")
+    asm.b_cond("mi", "_cp_p_done")  # ordered < (FALSE on NaN!)
+    # If non-finite, break early instead of burning 200 inner iterations
+    asm.fmov_x_d(0, 15)
+    asm.ubfx(0, 0, 52, 11)
+    asm.cmp_imm(0, 0x7FF)
+    asm.b_cond("eq", "_cp_p_done")
     asm.add_imm(20, 20, 1)
     asm.b("_cp_p_loop")
     asm.label("_cp_p_done")
@@ -933,8 +953,8 @@ def _emit_solve_cp_io(asm: Arm64Asm, exp_lbls: dict[str, str]) -> None:
     asm.ldr_d(1, 1, 0)  # x_old
     asm.fsub_d(1, 0, 1)
     asm.fabs_d(1, 1)
-    asm.fmaxnm_d(14, 14, 1)
-    asm.fmaxnm_d(15, 15, 0)
+    asm.fmax_d(14, 14, 1)  # propagate NaN!
+    asm.fmax_d(15, 15, 0)  # propagate NaN!
     asm.str_d_post(0, 1, 8)
     asm.sub_imm(2, 2, 1)
     asm.b("_cp_xdiff_l")
@@ -950,7 +970,11 @@ def _emit_solve_cp_io(asm: Arm64Asm, exp_lbls: dict[str, str]) -> None:
     asm.ldr_d_lit(0, c_xtol)
     asm.fmul_d(0, 0, 15)  # 1e-14 * max_xval
     asm.fcmp_d(14, 0)
-    asm.b_cond("lt", "_cp_x_done")
+    asm.b_cond("mi", "_cp_x_done")  # ordered < (FALSE on NaN!)
+    asm.fmov_x_d(0, 14)
+    asm.ubfx(0, 0, 52, 11)
+    asm.cmp_imm(0, 0x7FF)
+    asm.b_cond("eq", "_cp_x_done")
     asm.add_imm(20, 20, 1)
     asm.b("_cp_x_loop")
     asm.label("_cp_x_done")
@@ -993,7 +1017,7 @@ def _emit_solve_cp_io(asm: Arm64Asm, exp_lbls: dict[str, str]) -> None:
     asm.fmsub_d(0, 1, 2, 6)  # va_new - w[i]*va[i]
     asm.fabs_d(0, 0)
     asm.fdiv_d(0, 0, 2)
-    asm.fmaxnm_d(15, 15, 0)
+    asm.fmax_d(15, 15, 0)  # propagate NaN!
     asm.add_imm(26, 26, 1)
     asm.b("_cp_lab_i")
 
@@ -1001,11 +1025,26 @@ def _emit_solve_cp_io(asm: Arm64Asm, exp_lbls: dict[str, str]) -> None:
     asm.str_d(15, 19, CTX_CUR_MAX_RES)
     asm.ldr_d(0, 19, CTX_TOL)
     asm.fcmp_d(15, 0)
-    asm.b_cond("lt", "_cp_outer_done")
+    asm.b_cond("mi", "_cp_outer_done")  # strictly ordered < (FALSE on NaN/Inf!)
+
+    # Non-finite residual -> flag non-convergence and stop immediately
+    asm.fmov_x_d(0, 15)
+    asm.ubfx(0, 0, 52, 11)
+    asm.cmp_imm(0, 0x7FF)
+    asm.b_cond("eq", "_cp_nonconv")
+
+    # Iteration cap reached without convergence -> keep w, ln_P, max_res synchronized!
+    asm.ldr(0, 19, CTX_MAX_ITER)
+    asm.cmp(28, 0)
+    asm.b_cond("hs", "_cp_nonconv")
 
     asm.bl("_update_wages_norm")
     asm.add_imm(28, 28, 1)
     asm.b("_cp_outer")
+
+    asm.label("_cp_nonconv")
+    asm.movz(0, 1)
+    asm.str(0, 19, CTX_NONCONV)
 
     asm.label("_cp_outer_done")
     asm.ldp_post(28, 12, SP, 16)
@@ -1139,6 +1178,76 @@ def build_hatalgebra_binary(out_path: pathlib.Path) -> dict:
     asm.ldr_w(26, 22, 16)  # x26 = M
     asm.ldr_w(27, 22, 20)  # x27 = flags
 
+    # Validate header dimensions & parameters before any pointer math or allocation
+    # Bounds (1 <= N,S <= 10000; 1 <= M <= 100000) prevent 64-bit size overflow:
+    # max payload bytes = 64 + 8*(1+M)*S*N*N <= 8.01e17 < 2^63.
+    asm.cbz(24, "_bad_input")
+    asm.cbz(25, "_bad_input")
+    asm.cbz(26, "_bad_input")
+    asm.mov_imm64(0, 10000)
+    asm.cmp(24, 0)
+    asm.b_cond("hi", "_bad_input")
+    asm.cmp(25, 0)
+    asm.b_cond("hi", "_bad_input")
+    asm.mov_imm64(0, 100000)
+    asm.cmp(26, 0)
+    asm.b_cond("hi", "_bad_input")
+    asm.cmp_imm(27, 7)
+    asm.b_cond("hi", "_bad_input")
+
+    # Validate 0 <= ref_idx < N and max_iter >= 1
+    asm.ldr_w(0, 22, 24)
+    asm.cmp(0, 24)
+    asm.b_cond("hs", "_bad_input")
+    asm.ldr_w(0, 22, 28)
+    asm.cbz(0, "_bad_input")
+
+    # Validate tol: finite and > 0.0
+    asm.ldr_d(0, 22, 32)
+    asm.fmov_x_d(0, 0)
+    asm.ubfx(1, 0, 52, 11)
+    asm.cmp_imm(1, 0x7FF)
+    asm.b_cond("eq", "_bad_input")
+    asm.fcmp_d_zero(0)
+    asm.b_cond("gt", "_tol_ok")
+    asm.b("_bad_input")
+    asm.label("_tol_ok")
+
+    # Validate damp: finite and 0.0 < damp <= 1.0
+    asm.ldr_d(1, 22, 40)
+    asm.fcmp_d_zero(1)
+    asm.b_cond("gt", "_damp_pos")
+    asm.b("_bad_input")
+    asm.label("_damp_pos")
+    asm.ldr_d_lit(2, "_c_one")
+    asm.fcmp_d(1, 2)
+    asm.b_cond("ls", "_damp_ok")  # ordered <= (FALSE on NaN!)
+    asm.b("_bad_input")
+    asm.label("_damp_ok")
+
+    # Compute exact required payload size in bytes and validate file_size >= required_bytes
+    asm.mul(8, 24, 25)  # x8 = N * S
+    asm.mul(9, 8, 24)  # x9 = S * N * N
+
+    asm.add(12, 25, 24, shift_lsl=1)  # S + 2*N
+    asm.add(12, 12, 8, shift_lsl=1)  # + 2*N*S
+    asm.tbz(27, 0, "_exp_no_gamma")
+    asm.mul(13, 8, 25)  # N * S * S
+    asm.add(12, 12, 13)
+    asm.label("_exp_no_gamma")
+    asm.add_imm(13, 26, 1)  # 1 + M
+    asm.mul(13, 13, 9)  # (1 + M) * S * N * N
+    asm.add(12, 12, 13)
+    asm.lsl_imm(12, 12, 3)  # * 8 bytes
+    asm.add_imm(12, 12, 64)  # + 64-byte header
+    asm.cmp(23, 12)
+    asm.b_cond("hs", "_payload_ok")
+
+    asm.label("_bad_input")
+    emit_write_literal(asm, "_badinput_str", b"ERROR: Invalid or truncated HATALG01 input\n")
+    emit_exit(asm, 2)
+
+    asm.label("_payload_ok")
     # Compute total scratchpad slab size (in bytes):
     #   CTX_HEADER_BYTES (384)
     #   + 4 * N * 8             (w, ln_w, y_new, tmp_v)
@@ -1147,9 +1256,6 @@ def build_hatalgebra_binary(out_path: pathlib.Path) -> dict:
     #   + has_io * (S*N*N*8 + 4*N*S*8)  (pi_prime, X, X_new, Y_sec, fd_term)
     #   + M * (4*N + 2) * 8     (out_all)
     #   + 4096 safety padding
-    asm.mul(8, 24, 25)  # x8 = N * S
-    asm.mul(9, 8, 24)  # x9 = S * N * N
-
     asm.movz(10, CTX_HEADER_BYTES)
     asm.add(10, 10, 24, shift_lsl=5)  # + 4*N*8
     asm.add(10, 10, 8, shift_lsl=4)  # + 2*N*S*8
@@ -1193,6 +1299,8 @@ def build_hatalgebra_binary(out_path: pathlib.Path) -> dict:
     asm.str(8, 19, CTX_NXS)
     asm.str(9, 19, CTX_SXNXN)
     asm.str(11, 19, CTX_OUT_BYTES)
+    asm.movz(0, 0)
+    asm.str(0, 19, CTX_NONCONV)
 
     # Optional argv[2] out path
     asm.movz(0, 0)
@@ -1257,14 +1365,52 @@ def build_hatalgebra_binary(out_path: pathlib.Path) -> dict:
     asm.label("_sc_no_io")
     asm.str(0, 19, CTX_PTR_OUT_ALL)
 
-    # Compute world_va = sum_i va[i]
+    # Validate theta[0..S-1] > 0 & finite, and va[0..N-1] > 0 & va[i]+deficit[i] > 0 & finite,
+    # while computing world_va = sum_i va[i]
+    asm.ldr(0, 19, CTX_PTR_THETA)
+    asm.movz(1, 0)
+    asm.label("_chk_th_loop")
+    asm.cmp(1, 25)
+    asm.b_cond("hs", "_chk_th_done")
+    asm.ldr_d_reg_lsl3(0, 0, 1)
+    asm.fmov_x_d(2, 0)
+    asm.ubfx(2, 2, 52, 11)
+    asm.cmp_imm(2, 0x7FF)
+    asm.b_cond("eq", "_bad_input")
+    asm.fcmp_d_zero(0)
+    asm.b_cond("gt", "_chk_th_ok")
+    asm.b("_bad_input")
+    asm.label("_chk_th_ok")
+    asm.add_imm(1, 1, 1)
+    asm.b("_chk_th_loop")
+    asm.label("_chk_th_done")
+
     asm.ldr(0, 19, CTX_PTR_VA)
+    asm.ldr(3, 19, CTX_PTR_DEFICIT)
     asm.eor_v16b(6, 6, 6)
     asm.movz(1, 0)
     asm.label("_wva_loop")
     asm.cmp(1, 24)
     asm.b_cond("hs", "_wva_done")
-    asm.ldr_d_reg_lsl3(0, 0, 1)
+    asm.ldr_d_reg_lsl3(0, 0, 1)  # va[i]
+    asm.fmov_x_d(2, 0)
+    asm.ubfx(2, 2, 52, 11)
+    asm.cmp_imm(2, 0x7FF)
+    asm.b_cond("eq", "_bad_input")
+    asm.fcmp_d_zero(0)
+    asm.b_cond("gt", "_va_pos_ok")
+    asm.b("_bad_input")
+    asm.label("_va_pos_ok")
+    asm.ldr_d_reg_lsl3(1, 3, 1)  # deficit[i]
+    asm.fadd_d(1, 0, 1)  # I_base[i] = va[i] + deficit[i]
+    asm.fmov_x_d(2, 1)
+    asm.ubfx(2, 2, 52, 11)
+    asm.cmp_imm(2, 0x7FF)
+    asm.b_cond("eq", "_bad_input")
+    asm.fcmp_d_zero(1)
+    asm.b_cond("gt", "_ib_pos_ok")
+    asm.b("_bad_input")
+    asm.label("_ib_pos_ok")
     asm.fadd_d(6, 6, 0)
     asm.add_imm(1, 1, 1)
     asm.b("_wva_loop")
@@ -1326,6 +1472,13 @@ def build_hatalgebra_binary(out_path: pathlib.Path) -> dict:
     asm.bl("_print_u64")
     emit_print_newline(asm, "_nl2")
 
+    emit_write_literal(asm, "_lbl_conv", b"CONVERGED=")
+    asm.ldr(0, 19, CTX_NONCONV)
+    asm.cmp_imm(0, 0)
+    asm.cset(0, "eq")
+    asm.bl("_print_u64")
+    emit_print_newline(asm, "_nl2b")
+
     # Print up to 5 scenarios summary at 17 significant digits
     asm.ldr(21, 19, CTX_M)
     asm.cmp_imm(21, 5)
@@ -1373,6 +1526,10 @@ def build_hatalgebra_binary(out_path: pathlib.Path) -> dict:
     asm.bl("_write_file")
 
     asm.label("_exit_ok")
+    asm.ldr(0, 19, CTX_NONCONV)
+    asm.cbz(0, "_exit_zero")
+    emit_exit(asm, 6)
+    asm.label("_exit_zero")
     emit_exit(asm, 0)
 
     # =========================================================================

@@ -14,14 +14,18 @@ echo "[2/6] Emitting build/silicon_hatalgebra & verifying Mach-O hygiene..."
 mkdir -p build
 PYTHONPATH=. python3 silicon/kernel_hatalgebra.py
 codesign -vvv build/silicon_hatalgebra
-if [[ -n "$(nm -u build/silicon_hatalgebra 2>/dev/null || true)" ]]; then
-    echo "ERROR: build/silicon_hatalgebra has undefined external symbols!" >&2
+NM_OUT="$(nm -u build/silicon_hatalgebra)"
+if [[ -n "$NM_OUT" ]]; then
+    echo "ERROR: build/silicon_hatalgebra has undefined external symbols:" >&2
+    echo "$NM_OUT" >&2
     exit 1
 fi
 
-echo "[3/6] Compiling matched clang -O3 -mcpu=native C baselines..."
+echo "[3/6] Compiling algorithm-matched clang -O3 -mcpu=native C baselines..."
 clang -O3 -mcpu=native -lm baselines/c/hatalgebra.c -o build/c_hatalgebra
 clang -O3 -mcpu=native -DUSE_LOG_EXP -lm baselines/c/hatalgebra.c -o build/c_hatalgebra_exp
+clang -O3 -mcpu=native -DUSE_LOG_EXP -fveclib=Darwin_libsystem_m -lm baselines/c/hatalgebra.c -o build/c_hatalgebra_veclib
+clang -O3 -mcpu=native -lm baselines/c/hatalgebra_simd.c -o build/c_hatalgebra_simd
 clang -O3 -mcpu=native -pthread -lm baselines/c/hatalgebra_mt.c -o build/c_hatalgebra_mt
 
 echo "[4/6] Running ruff check..."

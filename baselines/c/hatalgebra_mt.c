@@ -1,4 +1,4 @@
-/* Multi-core pthread C -O3 baseline for 100-scenario DEK/CP tariff-grid sweeps. */
+/* Multi-core pthread C -O3 baseline for 100-scenario DEK tariff-grid sweeps. */
 
 #include <math.h>
 #include <pthread.h>
@@ -36,6 +36,7 @@ typedef struct {
     const double *pi;
     const double *tau_all;
     double *out_all;
+    int all_converged;
 } WorkerArgs;
 
 static double now_ms(void) {
@@ -63,17 +64,22 @@ static void *worker_fn(void *arg) {
     double th = a->theta[0];
     double neg_th = -th;
     double inv_neg_th = -1.0 / th;
+    int ok = 1;
 
     for (uint32_t m = a->tid; m < M; m += a->nthreads) {
         const double *tau_m = a->tau_all + (size_t)m * S * N * N;
-        for (size_t k = 0; k < (size_t)N * N; ++k) ln_tau[k] = log(tau_m[k]);
+        for (size_t k = 0; k < (size_t)N * N; ++k) {
+            double t = tau_m[k];
+            ln_tau[k] = (t == 1.0) ? 0.0 : log(t);
+        }
         for (uint32_t i = 0; i < N; ++i) w[i] = 1.0;
 
         uint32_t iters = 0;
         double max_res = 1.0;
+        int conv = 0;
         for (uint32_t it = 1; it <= h->max_iter; ++it) {
             iters = it;
-            for (uint32_t i = 0; i < N; ++i) ln_w[i] = log(w[i]);
+            for (uint32_t i = 0; i < N; ++i) ln_w[i] = (w[i] == 1.0) ? 0.0 : log(w[i]);
             memset(y_new, 0, sizeof(double) * N);
 
             for (uint32_t j = 0; j < N; ++j) {
@@ -93,9 +99,16 @@ static void *worker_fn(void *arg) {
             max_res = 0.0;
             for (uint32_t i = 0; i < N; ++i) {
                 double r = fabs(y_new[i] - w[i] * a->va[i]) / a->va[i];
-                if (r > max_res) max_res = r;
+                if (isnan(r) || r > max_res) max_res = r;
             }
-            if (max_res < h->tol) break;
+            if (isfinite(max_res) && max_res < h->tol) {
+                conv = 1;
+                break;
+            }
+            if (!isfinite(max_res) || it == h->max_iter) {
+                conv = 0;
+                break;
+            }
 
             double sum_wva = 0.0;
             for (uint32_t i = 0; i < N; ++i) {
@@ -105,6 +118,7 @@ static void *worker_fn(void *arg) {
             double norm = (numeraire_mode == 0) ? (world_va / sum_wva) : (1.0 / w[h->ref_idx]);
             for (uint32_t i = 0; i < N; ++i) w[i] *= norm;
         }
+        if (!conv) ok = 0;
 
         double *slot = a->out_all + (size_t)m * (4 * (size_t)N + 2);
         slot[0] = (double)iters;
@@ -119,6 +133,7 @@ static void *worker_fn(void *arg) {
             slot[2 + (size_t)i * 4 + 3] = (I_prime / I_base) / hat_P;
         }
     }
+    a->all_converged = ok;
 
     free(w);
     free(ln_w);
@@ -136,19 +151,36 @@ int main(int argc, char **argv) {
     }
     FILE *fp = fopen(argv[1], "rb");
     if (!fp) { perror("fopen"); return 2; }
-    fseek(fp, 0, SEEK_END);
-    long fsize = ftell(fp);
+    if (fseek(fp, 0, SEEK_END) != 0) { fclose(fp); return 2; }
+    long fsize_l = ftell(fp);
+    if (fsize_l < 64) { fclose(fp); return 2; }
+    size_t fsize = (size_t)fsize_l;
     fseek(fp, 0, SEEK_SET);
-    uint8_t *buf = (uint8_t *)malloc((size_t)fsize);
-    if (!buf || fread(buf, 1, (size_t)fsize, fp) != (size_t)fsize) return 2;
+    uint8_t *buf = (uint8_t *)malloc(fsize);
+    if (!buf || fread(buf, 1, fsize, fp) != fsize) { free(buf); fclose(fp); return 2; }
     fclose(fp);
 
     const HatHeader *h = (const HatHeader *)buf;
-    if (memcmp(h->magic, "HATALG01", 8) != 0 || (h->flags & 1) != 0) {
+    if (memcmp(h->magic, "HATALG01", 8) != 0 || (h->flags & 1) != 0 || h->S != 1) {
         fprintf(stderr, "hatalgebra_mt supports 1-sector DEK batch sweeps\n");
+        free(buf);
         return 2;
     }
     uint32_t N = h->N, S = h->S, M = h->M;
+    if (N == 0 || N > 10000 || M == 0 || M > 100000 || h->ref_idx >= N || h->max_iter == 0) {
+        free(buf);
+        return 2;
+    }
+    if (!isfinite(h->tol) || h->tol <= 0.0 || !isfinite(h->damp) || h->damp <= 0.0 || h->damp > 1.0) {
+        free(buf);
+        return 2;
+    }
+    uint64_t expected_bytes = 64ULL + 8ULL * (1ULL + 4ULL * N + (1ULL + M) * (uint64_t)N * N);
+    if ((uint64_t)fsize < expected_bytes) {
+        free(buf);
+        return 2;
+    }
+
     const double *p = (const double *)(buf + 64);
     const double *theta = p; p += S;
     const double *va = p; p += N;
@@ -157,6 +189,14 @@ int main(int argc, char **argv) {
     const double *beta = p; p += (size_t)N * S;
     const double *pi = p; p += (size_t)S * N * N;
     const double *tau_all = p;
+
+    if (!isfinite(theta[0]) || theta[0] <= 0.0) { free(buf); return 2; }
+    for (uint32_t i = 0; i < N; ++i) {
+        if (!isfinite(va[i]) || va[i] <= 0.0 || !isfinite(va[i] + deficit[i]) || va[i] + deficit[i] <= 0.0) {
+            free(buf);
+            return 2;
+        }
+    }
 
     double *out_all = (double *)malloc(sizeof(double) * (size_t)M * (4 * (size_t)N + 2));
 
@@ -168,16 +208,21 @@ int main(int argc, char **argv) {
     double t0 = now_ms();
     for (uint32_t t = 0; t < nthreads; ++t) {
         wargs[t] = (WorkerArgs){
-            t, nthreads, h, theta, va, deficit, alpha, beta, NULL, pi, tau_all, out_all
+            t, nthreads, h, theta, va, deficit, alpha, beta, NULL, pi, tau_all, out_all, 1
         };
         pthread_create(&threads[t], NULL, worker_fn, &wargs[t]);
     }
-    for (uint32_t t = 0; t < nthreads; ++t) pthread_join(threads[t], NULL);
+    int all_converged = 1;
+    for (uint32_t t = 0; t < nthreads; ++t) {
+        pthread_join(threads[t], NULL);
+        if (!wargs[t].all_converged) all_converged = 0;
+    }
     double compute_ms = now_ms() - t0;
 
     printf("THREADS=%u\n", nthreads);
     printf("COMPUTE_MS=%.16e\n", compute_ms);
     printf("SCENARIOS=%u\n", M);
+    printf("CONVERGED=%d\n", all_converged);
     uint32_t print_m = M < 5 ? M : 5;
     for (uint32_t m = 0; m < print_m; ++m) {
         const double *slot = out_all + (size_t)m * (4 * (size_t)N + 2);
@@ -198,5 +243,5 @@ int main(int argc, char **argv) {
     free(wargs);
     free(out_all);
     free(buf);
-    return 0;
+    return all_converged ? 0 : 6;
 }

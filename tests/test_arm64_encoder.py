@@ -53,7 +53,8 @@ def test_neon_transcendental_and_timer_opcodes_decode_cleanly(tmp_path: pathlib.
     asm.fmin_2d(5, 4, 1)
     asm.fmla_2d(5, 4, 0)
     asm.fmls_2d(5, 4, 0)
-    asm.fmaxnm_d(6, 5, 4)
+    asm.fmax_d(6, 5, 4)
+    asm.fmaxnm_d(7, 5, 4)
     asm.mrs_cntvct(8)
     asm.mrs_cntfrq(9)
     asm.ldp_post(FP, LR, SP, 16)
@@ -73,6 +74,7 @@ def test_neon_transcendental_and_timer_opcodes_decode_cleanly(tmp_path: pathlib.
         "fmin.2d",
         "fmla.2d",
         "fmls.2d",
+        "fmax\td6",
         "fmaxnm",
         "CNTVCT_EL0",
         "CNTFRQ_EL0",

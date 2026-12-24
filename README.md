@@ -5,9 +5,9 @@
 **Dekle-Eaton-Kortum (2008) & Multi-Sector Caliendo-Parro (2015) Exact Hat Algebra in Pure Raw ARM64+NEON Machine Code — Zero Compiler, Zero `libc`, Zero `libm`, `16.25 KiB`**
 
 [![Architecture](https://img.shields.io/badge/ISA-Apple%20Silicon%20ARM64%20%2B%20NEON-0F6B5E?style=flat-square)](#4-inside-the-16639-byte-binary-zero-libm-neon-exp_2d--ln_d)
-[![Binary Size](https://img.shields.io/badge/Executable-16.25%20KiB%20(1%2C444%20instrs)-C78B2B?style=flat-square)](#4-inside-the-16639-byte-binary-zero-libm-neon-exp_2d--ln_d)
-[![Parity](https://img.shields.io/badge/Parity%20Class%20B-%3C%201.5e--15%20vs%20C%20%26%20NumPy-1E2924?style=flat-square)](#3-verification-parity-class-b-residuals--17-digit-outputs)
-[![Speedup](https://img.shields.io/badge/vs.%20clang%20--O3%20(pow)-3.58%C3%97%E2%80%934.27%C3%97%20Faster-B84A39?style=flat-square)](#1-headline-benchmarks-apple-m5-oecd-icio-2026)
+[![Binary Size](https://img.shields.io/badge/Executable-16.25%20KiB%20(1%2C624%20instrs)-C78B2B?style=flat-square)](#4-inside-the-16639-byte-binary-zero-libm-neon-exp_2d--ln_d)
+[![Parity](https://img.shields.io/badge/Parity%20Class%20B-%3C%201.2e--15%20vs%20C%20%26%20NumPy-1E2924?style=flat-square)](#3-verification-parity-class-b-residuals--17-digit-outputs)
+[![Speedup](https://img.shields.io/badge/vs.%20clang%20--O3%20(exp%20%2F%20veclib)-1.42%C3%97%E2%80%931.93%C3%97%20Faster-B84A39?style=flat-square)](#1-headline-benchmarks-apple-m5-oecd-icio-2026)
 [![License: MIT](https://img.shields.io/badge/License-MIT-4C6A78?style=flat-square)](LICENSE)
 
 ![hatalgebra-silicon](assets/header.jpg)
@@ -16,19 +16,19 @@
 
 **What happens when you compile structural international trade's workhorse general-equilibrium counterfactual engine—Dekle, Eaton, and Kortum (2008) and multi-sector Caliendo and Parro (2015) with full global input-output linkages—straight to raw 32-bit ARM64 + 128-bit NEON machine code?**
 
-No MATLAB. No Stata. No `clang`, `as`, `ld`, `codesign`, `libc`, or `libm`. Just **one `16,639-byte` (`16.25 KiB`) standalone Apple Silicon Mach-O executable** (`1,444` raw AArch64 + NEON FP64 instruction words, self-signed inline with raw SHA-256 `LC_CODE_SIGNATURE` bytes) that:
+No MATLAB. No Stata. No `clang`, `as`, `ld`, `codesign`, `libc`, or `libm`. Just **one `16,639-byte` (`16.25 KiB`) standalone Apple Silicon Mach-O executable** (`1,624` raw AArch64 + NEON FP64 instruction words, self-signed inline with raw SHA-256 `LC_CODE_SIGNATURE` bytes) that:
 
-- Runs **`3.58×–4.27×` faster than `clang -O3 -mcpu=native` (standard `libm pow`)** and **`1.44×–2.13×` faster than even algorithm-matched `clang -O3 -mcpu=native` (precomputed `log` + `libm exp`)** on real **OECD ICIO 2026 (year 2024)** global trade tables—because its hand-encoded 2-wide NEON FP64 `exp_2d` keeps every polynomial and Cody-Waite constant resident in `v12..v14, v17..v31` inside the $O(N^2 S)$ bilateral trade-share loop.
-- Runs **`2.08×–3.43×` faster than vectorized Python NumPy**, solving the full **96-economy × 50-industry OECD ICIO 2026 table (`460,800`-double bilateral share tensor)** to `< 8.6e-13` equilibrium residual in **`4.32 s`** (vs `17.49 s` for `clang -O3 pow`, `9.19 s` for `clang -O3 log-exp`, and `11.13 s` for NumPy).
-- Matches `clang -O3`, Python NumPy, and an independent `scipy.optimize.root` (Powell Hybr) Newton solver to **`< 1.5e-15` relative error (`2–6` ULPs of IEEE-754 FP64)** across every economy, sector, and scenario, while printing **17-significant-digit scientific outputs** (`Parity Class B`).
-- Evaluates real 2024–2029 policy counterfactuals on official **OECD ICIO 2026 (2024)** data, including US universal (`10%`) and China (`60%`) tariffs and **Bangladesh's 2029 LDC graduation EU27 EBA → Standard GSP `+12%` RMG (`C13T15`) tariff shock**.
+- Runs **`3.76×–4.33×` faster than algorithm-matched `clang -O3 -mcpu=native` (`libm pow`)**, **`1.63×–1.93×` faster than algorithm-matched `clang -O3` (scalar `libm exp`)**, **`1.42×–1.60×` faster than `clang -O3 -fveclib=Darwin_libsystem_m`** (Apple's vectorized `libsystem_m` `__simd_exp_d2`), and **`2.23×–3.16×` faster than vectorized Python NumPy** on real **OECD ICIO 2026 (year 2024)** global trade tables.
+- Lands within **`6%–15%` (`0.85×–0.94×`) of explicit hand-written `<arm_neon.h>` NEON-intrinsics C compiled by `clang -O3`** (`baselines/c/hatalgebra_simd.c`) using the exact same Cody-Waite degree-12 2-wide `exp_2d` algorithm, showing honestly how much of the gain comes from vectorized NEON `exp_2d` vs compiler instruction scheduling.
+- Matches all four single-core `clang -O3` C baselines and Python NumPy to **`<= 1.13e-15` relative error** across DEK (`96 × 1`), 100-scenario DEK sweep, CP20 (`70 × 20`), and full OECD ICIO 2026 CP50 (`96 × 50`, `460,800`-double share tensor), and matches an independent `scipy.optimize.root` (Powell Hybr) Newton solver to **`1.08e-12`** on 1-sector DEK (`benchmarks/results.json`), while printing **17-significant-digit scientific outputs** (`Parity Class B`).
+- Evaluates illustrative iceberg trade-cost counterfactuals on official **OECD ICIO 2026 (2024)** data, including US universal (`10%`) and China (`60%`) frictions and **Bangladesh's post-LDC EU27 (`all 27 EU members`) `+12%` MFN RMG/textiles/leather (`C13T15`) shock** (UN graduation scheduled **24 November 2029**, with EU Regulation 2026/1395 3-year EBA transition placing tariff changes around **November 2032**).
 
 ```bash
 # Emit the 16.25 KiB raw ARM64+NEON executable (Python stdlib only — zero compiler)
 PYTHONPATH=. python3 silicon/kernel_hatalgebra.py
 
-# Run 65-economy x 20-sector Caliendo-Parro (2015) with full I-O linkages (4 scenarios)
-./build/silicon_hatalgebra data/icio2026_cp20s_65.bin
+# Run 70-economy (all 27 EU27 + BGD + 41 + ROW) x 20-sector Caliendo-Parro (2015) with I-O linkages
+./build/silicon_hatalgebra data/icio2026_cp20s_70.bin
 ```
 
 ---
@@ -36,10 +36,10 @@ PYTHONPATH=. python3 silicon/kernel_hatalgebra.py
 ## Contents
 
 1. [Headline Benchmarks (Apple M5 · OECD ICIO 2026)](#1-headline-benchmarks-apple-m5-oecd-icio-2026)
-2. [Real Economic Counterfactuals (OECD ICIO 2026, Year 2024)](#2-real-economic-counterfactuals-oecd-icio-2026-year-2024)
+2. [Illustrative Economic Counterfactuals (OECD ICIO 2026, Year 2024)](#2-illustrative-economic-counterfactuals-oecd-icio-2026-year-2024)
 3. [Verification: Parity Class B, Residuals & 17-Digit Outputs](#3-verification-parity-class-b-residuals--17-digit-outputs)
-4. [Inside the `16,639-Byte` Binary: Zero-`libm` NEON `exp_2d` & `ln_d`](#4-inside-the-16639-byte-binary-zero-libm-neon-exp_2d--ln_d)
-5. [Exact Mathematical Specification, Elasticities & Deficit Treatment](#5-exact-mathematical-specification-elasticities--deficit-treatment)
+4. [Inside the `16,639-Byte` Binary: Zero-`libm` NEON `exp_2d`, `ln_d` & Safety Guards](#4-inside-the-16639-byte-binary-zero-libm-neon-exp_2d-ln_d--safety-guards)
+5. [Exact Mathematical Specification, Elasticities & Accounting Reconciliation](#5-exact-mathematical-specification-elasticities--accounting-reconciliation)
 6. [Honest Scope: Not Supported & Where This Binary Loses](#6-honest-scope-not-supported--where-this-binary-loses)
 7. [Reproduce Everything](#7-reproduce-everything)
 
@@ -47,93 +47,104 @@ PYTHONPATH=. python3 silicon/kernel_hatalgebra.py
 
 ## 1. Headline Benchmarks (Apple M5 · OECD ICIO 2026)
 
-Measured on **Apple M5 (`arm64`)** using interleaved paired trials (`benchmarks/results.json`), reporting **compute-only** (`CNTVCT_EL0` hardware counter / `clock_gettime(CLOCK_MONOTONIC)`) and **end-to-end wall-clock** latencies separately.
+Measured on **Apple M5 (`arm64`)** using interleaved paired trials (`5` trials on DEK5; `3` trials on DEK100, CP20, and CP50; `benchmarks/results.json`), reporting **compute-only** (`CNTVCT_EL0` / `clock_gettime(CLOCK_MONOTONIC)`) and **end-to-end wall-clock** latencies separately.
+
+All C baselines (`baselines/c/hatalgebra.c` and `baselines/c/hatalgebra_simd.c`) are **strictly algorithm-matched** to the ARM64 binary: identical pre-timer scratchpad allocation, identical unit-stride `Y_sec[s * N + i]` layout, identical post-convergence bilateral-share normalization, and identical `tau == 1.0 ? 0.0 : log(tau)` fast-path.
 
 ![Welfare Counterfactuals and Apple M5 Speedups](assets/benchmark_hatalgebra.png)
 
 ### Compute-Only Latency (Single-Core Unless Noted)
 
-| Workload (OECD ICIO 2026, Year 2024) | Raw ARM64+NEON (`16.25 KiB`) | `clang -O3` (`log-exp`) | `clang -O3` (`libm pow`) | Python NumPy | Speedup vs `C (pow)` | Speedup vs `C (log-exp)` | Speedup vs NumPy |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| **DEK 1-Sector**<br>`N = 96`, `S = 1`, `M = 5` scenarios | **19.54 ms** | 29.94 ms | 69.88 ms | 47.92 ms | **3.58×** | **1.53×** | **2.45×** |
-| **DEK 100-Scenario Tariff Grid**<br>`N = 96`, `S = 1`, `M = 100` scenarios | **304.86 ms** | 438.64 ms | 1,302.36 ms | 1,046.50 ms | **4.27×** | **1.44×** | **3.43×** |
-| **DEK 100-Scenario Grid (10-Core C)**<br>`build/c_hatalgebra_mt -pthread` (10 threads) | 304.86 ms *(1 core)* | **77.03 ms** *(10 cores)* | — | — | — | **0.25×** *(10-core C wins)* | — |
-| **Caliendo-Parro 20-Sector I-O**<br>`N = 65`, `S = 20`, `M = 4` scenarios | **1,006.03 ms** | 1,972.77 ms | 3,718.16 ms | 2,092.50 ms | **3.70×** | **1.96×** | **2.08×** |
-| **Full OECD ICIO 2026 CP 50-Sector**<br>`N = 96`, `S = 50`, `460,800`-double tensor | **4,318.08 ms** | 9,185.77 ms | 17,486.43 ms | 11,126.72 ms | **4.05×** | **2.13×** | **2.58×** |
+| Workload (OECD ICIO 2026, Year 2024) | Raw ARM64+NEON (`16.25 KiB`) | `clang -O3` (`NEON simd`) | `clang -O3` (`Darwin veclib`) | `clang -O3` (`scalar exp`) | `clang -O3` (`libm pow`) | Python NumPy | Silicon vs `veclib` / `scalar exp` / `pow` | Silicon vs `C NEON` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **DEK 1-Sector (TiVA VA)**<br>`N = 96`, `S = 1`, `M = 5` | **4.54 ms** | **4.26 ms** | 7.27 ms | 8.76 ms | 19.66 ms | 14.33 ms | **1.60×** / **1.93×** / **4.33×** | 0.94× *(C-NEON wins)* |
+| **DEK 100-Scenario Grid**<br>`N = 96`, `S = 1`, `M = 100` | **132.52 ms** | **120.70 ms** | 201.44 ms | 220.97 ms | 498.12 ms | 360.98 ms | **1.52×** / **1.67×** / **3.76×** | 0.91× *(C-NEON wins)* |
+| **DEK 100-Scenario (10-Core C)**<br>`c_hatalgebra_mt -pthread` (10 cores) | 132.52 ms *(1 core)* | — | — | **39.51 ms** *(10 cores)* | — | — | **0.30×** *(10-core C wins)* | — |
+| **Caliendo-Parro 20-Sec I-O**<br>`N = 70` (all 27 EU27), `S = 20`, `M = 4` | **930.50 ms** | **796.21 ms** | 1,322.37 ms | 1,525.23 ms | 3,517.56 ms | 2,079.47 ms | **1.42×** / **1.64×** / **3.78×** | 0.86× *(C-NEON wins)* |
+| **Full ICIO 2026 CP 50-Sec**<br>`N = 96`, `S = 50`, `460,800` shares | **4,053.19 ms** | **3,447.07 ms** | 5,789.79 ms | 6,616.70 ms | 15,569.61 ms | 9,436.06 ms | **1.43×** / **1.63×** / **3.84×** | 0.85× *(C-NEON wins)* |
 
 ### End-to-End Wall-Clock Latency (Process Launch + File Load + Solve + Output)
 
-| Workload | Raw ARM64+NEON (`16.25 KiB`) | `clang -O3` (`log-exp`) | `clang -O3` (`libm pow`) | Python NumPy *(in-proc)* |
-|---|---:|---:|---:|---:|
-| **DEK 1-Sector** (`96 × 1 × 5`) | **23.58 ms** | 34.38 ms | 74.35 ms | 48.22 ms |
-| **DEK 100-Scenario Grid** (`96 × 1 × 100`) | **308.47 ms** | 442.73 ms | 1,307.10 ms | 1,047.25 ms *(10-core C: 81.04 ms)* |
-| **Caliendo-Parro 20-Sector** (`65 × 20 × 4`) | **1,009.44 ms** | 1,976.18 ms | 3,721.38 ms | 2,092.93 ms |
-| **Full ICIO 2026 CP 50-Sector** (`96 × 50 × 1`) | **4,321.43 ms** | 9,190.58 ms | 17,490.43 ms | 11,130.03 ms |
+| Workload | Raw ARM64+NEON (`16.25 KiB`) | `clang -O3` (`NEON simd`) | `clang -O3` (`Darwin veclib`) | `clang -O3` (`scalar exp`) | `clang -O3` (`libm pow`) | Python NumPy *(in-proc)* |
+|---|---:|---:|---:|---:|---:|---:|
+| **DEK 1-Sector** (`96 × 1 × 5`) | 6.46 ms | **6.27 ms** | 9.18 ms | 10.89 ms | 21.78 ms | 14.43 ms |
+| **DEK 100-Scenario Grid** (`96 × 1 × 100`) | 135.21 ms | **124.12 ms** | 204.74 ms | 224.28 ms | 501.79 ms | 362.11 ms *(10-core C: 43.70 ms)* |
+| **Caliendo-Parro 20-Sector** (`70 × 20 × 4`) | 935.01 ms | **800.27 ms** | 1,325.78 ms | 1,530.04 ms | 3,521.68 ms | 2,079.83 ms |
+| **Full ICIO 2026 CP 50-Sector** (`96 × 50 × 1`) | 4,057.26 ms | **3,451.07 ms** | 5,793.23 ms | 6,620.70 ms | 15,573.47 ms | 9,436.85 ms |
 
-> **Why we report both `clang -O3 (libm pow)` and `clang -O3 (log-exp)`:** A textbook DEK/CP implementation evaluates `pow(c * tau, -theta)` inside the $O(N^2 S)$ loop; reformulating to `exp(-theta * (log_c + log_tau))` with precomputed `log(tau)` already gives C a `2.0×–3.0×` algorithmic win. Benchmarking against *both* isolates the pure hardware gain of our hand-encoded 2-wide NEON `exp_2d` over scalar Apple `libm exp` (`1.44×–2.13×`), on top of the `3.58×–4.27×` total speedup over textbook `libm pow`.
+> **Decomposing the speedup honestly:**
+> 1. Reformulating textbook `pow(c * tau, -theta)` to `exp(-theta * (log_c + log_tau))` with precomputed `log(tau)` gives C a **`2.24×–2.35×`** algorithmic gain (`c_o3_pow` vs `c_o3_logexp`).
+> 2. Replacing scalar Apple `libm exp` with Apple's `-fveclib=Darwin_libsystem_m` (`__simd_exp_d2`) speeds up C by another `1.10×–1.21×`; our inline zero-call 2-wide NEON `exp_2d` beats `-fveclib=Darwin_libsystem_m` by **`1.42×–1.60×`** because it avoids per-pair library call overhead and hoists all 18 transcendental constants into NEON registers.
+> 3. Giving `clang -O3` the *exact same* inline `<arm_neon.h>` NEON `exp_2d` (`baselines/c/hatalgebra_simd.c`) beats our hand-encoded raw ARM64 binary by **`6%–15%`** (`0.85×–0.94×`) thanks to compiler unrolling and instruction scheduling across the AXPY and dot-product loops.
 
 ---
 
-## 2. Real Economic Counterfactuals (OECD ICIO 2026, Year 2024)
+## 2. Illustrative Economic Counterfactuals (OECD ICIO 2026, Year 2024)
 
-All datasets are built directly from the **OECD Inter-Country Input-Output (ICIO) Tables, 2026 edition (year 2024, USD millions, basic prices, CC-BY-4.0)** via Zenodo record [`25008797`](https://zenodo.org/records/25008797) (`scripts/build_data.py`, SHA-256 receipts in `data/manifest.json`). In 2024 OECD ICIO, Bangladesh (`BGD`) produces `$755.5B` in gross output (`$413.5B` value added), with Textiles, Wearing Apparel & Leather (`C13T15`) generating `$122.5B` in gross output (`$31.2B` exports, including **`$13.59B` to EU27** and **`$6.24B` to the USA**).
+All datasets are built from the **OECD Inter-Country Input-Output (ICIO) Tables, 2026 edition (year 2024, USD millions, basic prices, CC-BY-4.0)**, accessed via Lila Ballav Bhusal's third-party R/RDS repackaging on Zenodo record [`25008797`](https://zenodo.org/records/25008797) (`scripts/build_data.py`, with pinned MD5 checks on both RDS files and SHA-256 receipts in `data/manifest.json`). In 2024 OECD ICIO, reconciled world value added (GDP) is **`$105.973T`** (`$214.724T` gross output); Bangladesh (`BGD`) produces `$755.5B` in gross output (`$413.5B` value added), with Textiles, Wearing Apparel & Leather (`C13T15`) generating `$122.5B` in gross output (`$31.2B` exports, including **`$13.59B` to all 27 EU27 members** and **`$6.24B` to the USA**).
 
-### Multi-Sector Caliendo-Parro (2015) Results (`65 Economies × 20 Sectors`, Full I-O Linkages)
+### Multi-Sector Caliendo-Parro (2015) Results (`70 Economies incl. All 27 EU27 × 20 Sectors`, Full I-O)
 
-Real wage welfare ($\widehat{W}^{\text{wage}}_i = \hat{w}_i / \hat{P}_i$) and real expenditure welfare ($\widehat{W}^{\text{exp}}_i = (I'_i / I_i) / \hat{P}_i$) are reported separately, as trade imbalances $D_i \neq 0$ cause them to differ:
+All scenarios below are **illustrative iceberg trade-cost counterfactuals** without lump-sum tariff-revenue rebating, using **Caliendo & Parro (2015, *ReStud* 82(1), Table 1, Full Sample)** elasticities consistently across all tradable goods sectors. Real wage welfare ($\widehat{W}^{\text{wage}}_i = \hat{w}_i / \hat{P}_i$) and real expenditure welfare ($\widehat{W}^{\text{exp}}_i = (I'_i / I_i) / \hat{P}_i$) are reported separately:
 
-| Economy | Scen 1: BGD 2029 LDC EU27 +12% RMG<br>`ΔW_wage` / `ΔW_exp` | Scen 2: US 10% Universal Goods Tariff<br>`ΔW_wage` / `ΔW_exp` | Scen 3: Combined (US 60% CHN + 10% RoW + BGD EU)<br>`ΔW_wage` / `ΔW_exp` |
+| Economy | Scen 1: BGD Post-LDC EU27 +12% MFN `C13T15`<br>`ΔW_wage` / `ΔW_exp` | Scen 2: US 10% Universal Goods (Iceberg)<br>`ΔW_wage` / `ΔW_exp` | Scen 3: Combined (US 60% CHN + 10% RoW + BGD EU27)<br>`ΔW_wage` / `ΔW_exp` |
 |---|---:|---:|---:|
-| **Bangladesh (`BGD`)** | **−0.164%** / **−0.110%** | −0.011% / +0.015% | **−0.118%** / **−0.047%** |
-| **United States (`USA`)** | +0.000% / +0.000% | −0.409% / −0.459% | **−0.532%** / **−0.597%** |
-| **China (`CHN`)** | +0.000% / +0.000% | −0.043% / −0.071% | **−0.137%** / **−0.195%** |
-| **Mexico (`MEX`)** | −0.000% / −0.000% | −0.431% / −0.412% | **−0.328%** / **−0.317%** |
-| **Viet Nam (`VNM`)** | +0.004% / +0.005% | −0.325% / −0.403% | **−0.106%** / **−0.169%** |
-| **Germany (`DEU`)** | −0.008% / −0.007% | −0.050% / −0.067% | **−0.052%** / **−0.069%** |
-| **France (`FRA`)** | −0.004% / −0.004% | −0.028% / −0.024% | **−0.022%** / **−0.018%** |
+| **Bangladesh (`BGD`)** | **−0.165%** / **−0.111%** | −0.011% / +0.014% | **−0.119%** / **−0.049%** |
+| **United States (`USA`)** | +0.000% / +0.000% | −0.420% / −0.468% | **−0.550%** / **−0.613%** |
+| **China (`CHN`)** | +0.000% / +0.000% | −0.043% / −0.069% | **−0.137%** / **−0.194%** |
+| **Mexico (`MEX`)** | −0.000% / −0.000% | −0.409% / −0.391% | **−0.307%** / **−0.298%** |
+| **Viet Nam (`VNM`)** | +0.004% / +0.005% | −0.320% / −0.396% | **−0.095%** / **−0.156%** |
+| **Germany (`DEU`)** | −0.008% / −0.007% | −0.047% / −0.064% | **−0.049%** / **−0.065%** |
+| **France (`FRA`)** | −0.004% / −0.004% | −0.026% / −0.023% | **−0.021%** / **−0.017%** |
 | **India (`IND`)** | −0.001% / −0.001% | −0.024% / −0.014% | **+0.010%** / **+0.020%** |
 
-*(All counterfactuals represent iceberg trade-cost equivalents without lump-sum tariff-revenue rebating; see [Section 5](#5-exact-mathematical-specification-elasticities--deficit-treatment) and [Section 6](#6-honest-scope-not-supported--where-this-binary-loses).)*
+> **Policy timing & sensitivity notes for Scenario 1 (Bangladesh EU27 `C13T15` shock):**
+> - **Timeline:** The UN schedules Bangladesh's LDC graduation for **24 November 2029**; under **EU Regulation 2026/1395**, graduating LDCs retain Everything But Arms (EBA) duty-free access for a **3-year transition period**, placing actual EU tariff changes around **November 2032** (not 2029).
+> - **Tariff rate & sector scope:** `+12%` is the EU MFN clothing rate (relevant if EU clothing safeguard provisions suspend Standard GSP preferences, whereas Standard GSP applies `9.6%` on most apparel lines). OECD ICIO sector `C13T15` combines **textiles, wearing apparel, and leather** (broader than HS 61–62 garments alone).
+> - **Direct sensitivities (exact CP `70 × 20` reruns):**
+>   - At Standard GSP **`+9.6%`** (`θ = 5.56`): Bangladesh `ΔW_wage = −0.140%`, `ΔW_exp = −0.094%`.
+>   - Using CP 2015's **99%-sample** textile elasticity (`θ = 8.10`) at `+12%`: Bangladesh `ΔW_wage = −0.190%`, `ΔW_exp = −0.128%`.
 
 ---
 
 ## 3. Verification: Parity Class B, Residuals & 17-Digit Outputs
 
-This repository targets **Parity Class B** (iterative fixed point with unique equilibrium): every solver is converged to `< 1e-12` relative labor-market residual, equilibrium residuals are published alongside every run, and all printed scalars carry **17 significant digits** (`[-]D.DDDDDDDDDDDDDDDDe[+-]EE`).
+This repository targets **Parity Class B** (iterative fixed point with unique equilibrium): every solver converges to `< 1e-12` relative labor-market residual, equilibrium residuals and `CONVERGED=1/0` flags are published alongside every run, and all printed scalars carry **17 significant digits** (`[-]D.DDDDDDDDDDDDDDDDe[+-]EE`).
 
-| Dataset | Max Equilibrium Residual (Silicon) | Max Rel Err vs `clang -O3 (pow)` | Max Rel Err vs Python NumPy | Max Rel Err vs `scipy.optimize.root` |
-|---|---:|---:|---:|---:|
-| `icio2026_dek1s_96.bin` (`96 × 1 × 5`) | **`9.78e-13`** | **`1.00e-15`** | **`8.99e-16`** | **`2.05e-12`** |
-| `icio2026_dek1s_96_grid100.bin` (`96 × 1 × 100`) | **`1.00e-12`** | **`1.46e-15`** | **`1.46e-15`** | *(100-scen vs `C-MT`: `1.46e-15`)* |
-| `icio2026_cp20s_65.bin` (`65 × 20 × 4`) | **`9.77e-13`** | **`4.46e-16`** | **`1.12e-15`** | *(full CP I-O)* |
-| `icio2026_cp50s_96.bin` (`96 × 50 × 1`) | **`8.57e-13`** | **`4.46e-16`** | **`4.51e-16`** | *(full 96×50 I-O)* |
+| Dataset | Max Residual (Silicon) | Max Rel Err vs `C (pow)` | Max Rel Err vs `C (NEON)` | Max Rel Err vs Python NumPy | Max Rel Err vs `scipy.optimize.root` |
+|---|---:|---:|---:|---:|---:|
+| `icio2026_dek1s_96.bin` (`96 × 1 × 5`) | **`8.84e-13`** | **`6.76e-16`** | **`4.43e-16`** | **`6.61e-16`** | **`1.08e-12`** *(DEK only, receipted)* |
+| `icio2026_dek1s_96_grid100.bin` (`96 × 1 × 100`) | **`9.99e-13`** | **`1.02e-15`** | **`6.75e-16`** | **`1.13e-15`** | *(vs 10-core `C-MT`: `< 1e-13`)* |
+| `icio2026_cp20s_70.bin` (`70 × 20 × 4`) | **`9.81e-13`** | **`3.35e-16`** | **`4.44e-16`** | **`6.56e-16`** | *(full CP I-O)* |
+| `icio2026_cp50s_96.bin` (`96 × 50 × 1`) | **`8.75e-13`** | **`4.51e-16`** | **`4.46e-16`** | **`8.92e-16`** | *(full 96×50 I-O)* |
 
-- **Identity shock (`Scenario 0`):** Reproduces $\hat{w}_i = 1, \hat{P}_i = 1, \widehat{W}_i = 1$ to `< 1e-14` (`1` iteration, residual `9.19e-16` on DEK and `2.41e-13` on CP).
-- **Reference-economy numeraire (`numeraire_mode = 1`):** Tested separately in `tests/test_hatalgebra_parity.py` with $\hat{w}_{\text{USA}} = 1.0$, matching `scipy.optimize.root` to `< 1e-10` including the omitted market clearing equation.
+- **Tight pytest assertions (`tests/test_hatalgebra_parity.py`):** Asserts residuals `< 1e-12`, parity `< 1e-13` against every C baseline (`pow`, `log-exp`, `veclib`, `NEON-simd`, `C-MT`) and Python NumPy across DEK, CP20 (`70 × 20`), CP50 (`96 × 50`), and the 100-scenario grid (with full step-by-step monotonicity); asserts `< 1e-11` against `scipy.optimize.root` on 1-sector DEK in both numeraire modes (`0` and `1`).
+- **Identity shock (`Scenario 0`):** Reproduces $\hat{w}_i = 1, \hat{P}_i = 1, \widehat{W}_i = 1$ to `2.22e-16` max error (`1` iteration, residual `9.77e-16` on DEK and `2.41e-13` on CP20).
+- **Standalone live ARM64 math & safety tests:** Verifies `_exp_2d` (`<= 3.14e-16` on `[-700, 700]`), `_ln_d` (`<= 3.73e-16` on `[1e-300, 1e+300]` plus `0 -> -inf`, `<0/NaN -> NaN`, `+inf -> +inf`), `_print_f64_17` (`nan`, `inf`, `-inf` without looping), and rejects truncated files, out-of-bounds `ref_idx`, `NaN` inputs, and non-convergent iteration caps with non-zero exit codes (`2` or `6`).
 
 ---
 
-## 4. Inside the `16,639-Byte` Binary: Zero-`libm` NEON `exp_2d` & `ln_d`
+## 4. Inside the `16,639-Byte` Binary: Zero-`libm` NEON `exp_2d`, `ln_d` & Safety Guards
 
 | Property | Measured Value |
 |---|---|
 | Executable size | **`16,639` bytes (`16.25 KiB`)** (`<= 32 KiB` budget) |
-| Raw ARM64+NEON code | **`1,444` 32-bit instructions** (`5,776` bytes `__text`) + `694` bytes `__const` |
-| External symbols (`nm -u`) | **0 (empty)** — zero `libc`, zero `libm`, zero `printf`/`pow`/`exp`/`log` |
+| Raw ARM64+NEON code | **`1,624` 32-bit instructions** (`6,496` bytes `__text`) + `780` bytes `__const` |
+| External symbols (`nm -u`) | **0 (empty, exit code `0`)** — zero `libc`, zero `libm`, zero `printf`/`pow`/`exp`/`log` |
 | Linked dylibs (`otool -L`) | `/usr/lib/libSystem.B.dylib` only (required by macOS XNU `dyld`) |
 | Code signature (`codesign -vvv`) | **Valid on disk** (inline SHA-256 `LC_CODE_SIGNATURE` emitted in pure Python) |
-| Disassembly hygiene (`otool -tv`) | **0 invalid opcodes**, **0 `mov x*, sp`** |
+| Disassembly hygiene (`otool -tv`) | **0 invalid opcodes**, **0 `mov x*, sp`**, **0 external math calls** |
 
 ### Key Raw Silicon Kernels (`silicon/math_neon.py` & `silicon/kernel_hatalgebra.py`)
 
-1. **Zero-Constant-Load 2-Wide NEON FP64 `exp_2d`:** Hoists all 18 transcendental constants (`1/ln2`, Cody-Waite `LN2_HI`/`LN2_LO`, `bias=1023`, `[-700, 700]` clamps, and degree-12 Taylor coefficients `c12..c1`) into `v12..v14, v17..v31` outside the $O(N^2 S)$ loop. Each 2-element iteration computes `frintn.2d` + `fcvtns.2d` + two `fmls.2d` range reductions + degree-12 `fmla.2d` Horner + IEEE-754 exponent construction (`add.2d #1023`, `shl.2d #52`, `fmul.2d`) with **zero branches and zero constant memory loads**.
-2. **Branchless IEEE-754 FP64 `ln_d`:** Centers the mantissa in $[\sqrt{1/2}, \sqrt{2})$ in 4 integer ops (`bits - 0x3FE6A09E667F3BCD`, `asr #52`), evaluates the 9-term odd series in $z = (m-1)/(m+1)$ ($|z| \le 0.1716$), and reconstructs $k \cdot \text{LN2\_HI} + (k \cdot \text{LN2\_LO} + \ln m)$ to `< 5e-16` relative accuracy across `[1e-300, 1e+300]`.
-3. **Unit-Stride Memory Layout:** Bilateral shares $\pi_{ij}^s$ are stored `[s, j_dest, i_src]`, gross output `Y_sec` as `[s, i]`, and I-O coefficients $\gamma_j^{s, r}$ as `[j, s, r]`, making every $O(N^2 S)$ and $O(N S^2)$ loop 100% unit-stride NEON `fmla.2d` with no transposes.
-4. **Direct XNU Syscalls & Hardware Timing:** Uses raw `svc #0x80` (`SYS_open`, `SYS_lseek`, `SYS_mmap`, `SYS_write`, `SYS_close`, `SYS_exit`) and reads Apple Silicon's `CNTVCT_EL0` / `CNTFRQ_EL0` registers directly for sub-microsecond compute-only timing.
+1. **Zero-Constant-Load 2-Wide NEON FP64 `exp_2d`:** Hoists all 18 transcendental constants (`1/ln2`, exact Cody-Waite `LN2_HI = 0x3FE62E42FEFA3800` and `LN2_LO = 5.497923018708371e-14`, `bias=1023`, `[-700, 700]` clamps, and degree-12 Taylor coefficients `c12..c1`) into `v12..v14, v17..v31` outside the $O(N^2 S)$ loop. Measured accuracy: **`<= 3.14e-16`** relative error across `[-700, 700]`.
+2. **Domain-Guarded IEEE-754 FP64 `ln_d`:** Explicitly guards `±0.0 -> -inf`, `< 0` or `NaN -> quiet NaN`, `+inf -> +inf`, then centers the mantissa in $[\sqrt{1/2}, \sqrt{2})$ in 4 integer ops, evaluates a degree-19 odd series in $z = (m-1)/(m+1)$, and reconstructs $k \cdot \text{LN2\_HI} + (k \cdot \text{LN2\_LO} + \ln m)$. Measured accuracy: **`<= 3.73e-16`** relative error across `[1e-300, 1e+300]`.
+3. **Cache-Friendly Contiguous Inner Loops:** Bilateral shares $\pi_{ij}^s$ are stored `[s, j_dest, i_src]`, sectoral gross output `Y_sec` as `[s, i]`, and I-O coefficients $\gamma_j^{s, r}$ as `[j, s, r]`, making the inner $O(N^2 S)$ bilateral share/AXPY loops and $O(N S^2)$ I-O dot products/AXPYs unit-stride NEON `fmla.2d` (outer gathers/scatters on `ln_c[s, i]` and `Y_sec[s, j]` stride across `N` or `S`).
+4. **Hardened Input, Allocation, Convergence & Formatting Guards:** Validates `HATALG01` magic, dimension bounds (`1 <= N,S <= 10000`, `1 <= M <= 100000`), `ref_idx < N`, `max_iter >= 1`, finite `tol > 0`, `0 < damp <= 1`, overflow-checked payload byte length `<= file_size`, positive finite `theta`, `va`, and `va + deficit`, checks anonymous `SYS_mmap` carry flag (`exit 3`), uses NaN-propagating `fmax` + ordered `b.mi` comparisons so `NaN` can never report converged, keeps final `w`/`ln_P`/`max_res` synchronized on iteration exhaustion (`CONVERGED=0`, `exit 6`), and prints `nan`/`inf`/`-inf` safely without looping.
 
 ---
 
-## 5. Exact Mathematical Specification, Elasticities & Deficit Treatment
+## 5. Exact Mathematical Specification, Elasticities & Accounting Reconciliation
 
 ### Unified Equations (DEK 2008 is the Exact `S = 1, β = 1, γ = 0` Special Case)
 
@@ -148,21 +159,40 @@ For economies $i, j \in \{0, \dots, N-1\}$ and sectors $s, r \in \{0, \dots, S-1
    $$\hat{w}_i VA_i = \sum_{s=0}^{S-1} \beta_i^s Y'_i{}^s, \qquad r_{\max} = \max_i \frac{\left|\hat{w}_i VA_i - \sum_s \beta_i^s Y'_i{}^s\right|}{VA_i}.$$
 5. **Welfare indices:** $\hat{P}_i^{\text{agg}} = \exp(\sum_s \alpha_i^s \ln \hat{P}_i^s)$, $\widehat{W}_i^{\text{wage}} = \hat{w}_i / \hat{P}_i^{\text{agg}}$, $\widehat{W}_i^{\text{exp}} = (I'_i / I_i) / \hat{P}_i^{\text{agg}}$.
 
-### Explicit Parameter Assumptions (Runtime Inputs in `HATALG01`)
+### Calibration, Trade Elasticities & Crosswalk Disclosures
 
-- **Trade elasticities $\theta_s$:**
-  - *1-Sector DEK (2008):* $\theta = 4.0$ (Simonovska & Waugh 2014, *JIE*; DEK 2008).
-  - *20-Sector & 50-Sector Caliendo-Parro (2015):* Caliendo & Parro (2015, *ReStud* 82(1), Table 1) sectoral estimates for tradable goods (`AGR=8.11`, `MIN=15.72`, `FOOD=2.55`, `TEX_RMG=5.56`, `WOOD_PAP=9.95`, `CHEM=4.75`, `PHARMA=4.75`, `PLAST_MIN=2.21`, `METALS=7.99`, `FABMET=4.30`, `ELECTRON=10.60`, `ELEC_EQ=10.60`, `MACH=1.52`, `AUTO=1.84`, `OTHTRANS=1.84`, `OTHMFG=5.00`, with refined petroleum `PETRO` capped at `15.0` rather than CP's extreme `51.08` for large-shock numerical stability), and Costinot & Rodríguez-Clare (2014, *Handbook of International Economics*, Vol. 4) $\theta = 5.0$ for services. Because `theta[S]` is stored directly in the `HATALG01` header payload, users can substitute any elasticity table (e.g. CEPII ProTEE) without rebuilding the executable.
-- **Trade deficits $D_i$:** Fixed in nominal numeraire units ($D'_i = D_i$). Default `numeraire_mode = 0` normalizes world value added $\sum_k \hat{w}_k VA_k = \sum_k VA_k$; `numeraire_mode = 1` sets $\hat{w}_{i^*} = 1$ for `ref_idx`.
-- **OECD ICIO 2026 accounting reconciliation:** Inventory changes (`INVNT`, which can be negative in national accounts) are excluded from final demand so all baseline expenditure flows are non-negative. On the 7 of 4,800 economy-industry cells in the raw 50-sector table where intermediate inputs exceed non-inventory output, intermediate column shares are rescaled to enforce $\beta_i^s \ge 0.05$ with the residual shifted to destination final demand, preserving every origin's gross output and guaranteeing exact zero-shock equilibrium to `< 1e-14`.
+- **1-Sector DEK (2008, *IMF Staff Papers*) calibration:** Calibrated in exact Leontief **Trade in Value Added (`TiVA = V (I - A)^{-1} FD`)** from the reconciled `96 × 50` OECD ICIO 2026 table so world income equals exact reconciled **value added / GDP (`$105.973T`)** rather than gross sales (`$214.724T`) with $\beta = 1$. Uses **Simonovska & Waugh (2014, *JIE*)** benchmark $\theta = 4.0$ (note: Dekle, Eaton & Kortum 2008 used $\theta = 8.28$).
+- **Multi-Sector Caliendo & Parro (2015, *ReStud* 82(1), Table 1, Full Sample column):** Every tradable goods sector uses the **Full Sample** column consistently, with every ISIC Rev.4 crosswalk/aggregation and cap explicitly documented:
+
+| Sector Code | OECD ICIO ISIC Rev.4 | $\theta_s$ (`CP20`) | Source / Crosswalk (`CP 2015 Table 1, Full Sample`) |
+|---|---|---:|---|
+| `AGR` | `A01, A02, A03` | `8.11` | Agriculture (`8.11`) |
+| `MIN` | `B05..B09` | `15.72` | Mining (`15.72`) |
+| `FOOD` | `C10T12` | `2.55` | Food (`2.55`) |
+| `TEX_RMG` | `C13T15` | `5.56` | Textile (`5.56`; 99%-sample sensitivity `8.10`) |
+| `WOOD_PAP` | `C16, C17_18` | `9.95` | Mean of Wood (`10.83`) & Paper (`9.07`); split individually in `CP50` |
+| `PETRO` | `C19` | `15.00` | Petroleum (`51.08`) capped at `15.00` for large-shock stability |
+| `CHEM` / `PHARMA` | `C20` / `C21` | `4.75` / `4.75` | Chemicals (`4.75`; ISIC Rev.4 splits div. 24 into `C20` + `C21`) |
+| `PLAST_MIN` | `C22, C23` | `2.21` | Mean of Plastic (`1.66`) & Minerals (`2.76`); split individually in `CP50` |
+| `METALS` / `FABMET` | `C24A, C24B` / `C25` | `7.99` / `4.30` | Basic metals (`7.99`) / Metal products (`4.30`) |
+| `ELECTRON` | `C26` | `9.61` | Mean of Office (`12.79`), Communication (`7.07`), Medical (`8.98`) |
+| `ELEC_EQ` / `MACH` | `C27` / `C28` | `10.60` / `1.52` | Electrical (`10.60`) / Machinery (`1.52`) |
+| `AUTO` / `OTHTRANS` | `C29` / `C301, C302T309` | `1.01` / `0.37` | Auto (`1.01`) / Other transport (`0.37`) |
+| `OTHMFG` | `C31T33` | `5.00` | Other manufacturing (`5.00`) |
+| `UTIL_CON`, `TRD_TRN`, `FIN_SVC` | `D..T` | `5.00` | Costinot & Rodríguez-Clare (2014) services benchmark |
+
+- **Fixed nominal deficits $D_i$ & numeraire dependence:** Holding nominal trade deficits $D'_i = D_i$ fixed in numeraire units makes real expenditure welfare **numeraire-dependent** whenever $D_i \neq 0$. Measured directly on our data: switching from world-VA numeraire (`numeraire_mode = 0`) to USA-wage numeraire (`numeraire_mode = 1`) shifts ROW expenditure welfare in DEK Scenario 1 (global `+5%` friction) by **`0.701` pp** (`max |ΔW_wage| = 0.138` pp), while on CP20 Scenario 1 (Bangladesh EU27 `+12%`) the shift for Bangladesh is tiny (`−0.16534%` vs `−0.16533%` for `ΔW_wage`, and `−0.11113%` vs `−0.11096%` for `ΔW_exp`).
+- **OECD ICIO 2026 accounting reconciliation (`scripts/build_data.py`):** Inventory changes (`INVNT`) are excluded from final demand, and `pmax(..., 0)` defensively clamps any negative non-inventory final demand entries (`0` negative cells occurred in raw 2024 non-inventory FD). On **29 of 4,800** economy-industry cells in the raw 50-sector table where intermediate inputs exceed `95%` of non-inventory output (of which **7** exceed `100%`), intermediate column shares are rescaled to enforce a `5%` value-added floor ($\beta_i^s \ge 0.05$) with the residual moved to destination final demand, preserving every origin's gross output and exact zero-shock equilibrium.
 
 ---
 
 ## 6. Honest Scope: Not Supported & Where This Binary Loses
 
-- **Iceberg trade-cost shocks only (no tariff-revenue rebating):** Counterfactual shocks enter as iceberg cost multipliers $\hat{\tau}_{ij}^s = (1 + t'_{ij}^s)/(1 + t_{ij}^s)$ without lump-sum recycling of tariff revenues $R'_j$ back into household income. Under large unilateral tariffs, rebating tariff revenues typically raises the tariff-imposing country's welfare relative to pure iceberg waste; researchers analyzing optimal-tariff terms-of-trade effects should add an explicit baseline-tariff revenue block.
-- **Single-threaded binary (loses to multi-core C on batch sweeps):** `build/silicon_hatalgebra` runs on 1 core and takes `304.9 ms` for the 100-scenario DEK tariff grid, whereas 10-core `build/c_hatalgebra_mt` (`-pthread`) finishes in **`77.0 ms`** (`3.96×` faster). Parallelizing independent scenarios across Apple Silicon cores is a straightforward wrapper around the kernel.
-- **Static Ricardian / Eaton-Kortum structure only:** Zero baseline bilateral shares stay zero; no endogenous firm entry (Melitz), no dynamic capital accumulation, no endogenous trade-balance adjustment, and no causal elasticity estimation.
+- **Loses to explicit NEON-intrinsics C (`clang -O3`, `baselines/c/hatalgebra_simd.c`):** Given the *exact same* inline Cody-Waite 2-wide NEON `exp_2d` algorithm, `clang -O3` is **`6%–15%` faster** (`0.85×–0.94×` relative speed: e.g. `3.45 s` vs `4.05 s` on full `96 × 50` CP50) because the compiler unrolls and pipelines the inner AXPY and dot-product loops more aggressively. Our raw binary wins over textbook `libm pow` (`3.76×–4.33×`), algorithm-matched scalar `libm exp` (`1.63×–1.93×`), Apple's `-fveclib=Darwin_libsystem_m` (`1.42×–1.60×`), and NumPy (`2.23×–3.16×`) in `16.25 KiB` with zero compiler or library dependencies.
+- **Loses to multi-core C on multi-scenario batch sweeps:** `build/silicon_hatalgebra` is single-threaded (`132.5 ms` on the 100-scenario DEK tariff grid), whereas 10-core `build/c_hatalgebra_mt` (`-pthread`) finishes in **`39.5 ms`** (`3.35×` faster).
+- **Iceberg trade-cost shocks only (no tariff-revenue rebating):** Counterfactual shocks enter as iceberg cost multipliers without lump-sum tariff-revenue recycling. Under large unilateral tariffs, rebating tariff revenue raises the tariff-imposing economy's welfare relative to pure iceberg waste.
+- **Numeraire dependence under fixed nominal deficits & elasticity crosswalk approximations:** As quantified in Section 5, fixed nominal deficits are not numeraire-invariant (unlike deficits fixed as a share of world income), petroleum's elasticity is capped (`51.08 -> 15.00`), and aggregated ISIC Rev.4 sectors use arithmetic-mean crosswalks. Because `theta[S]` is stored in the `HATALG01` payload, users can supply any alternative elasticity vector without rebuilding the binary.
+- **Static Ricardian / Eaton-Kortum structure & finite positive domain:** Zero baseline bilateral shares stay zero; no firm entry (Melitz), capital accumulation, or endogenous trade balances. Inputs require strictly positive finite `theta`, `va`, and `va + deficit`; invalid/truncated files exit with code `2` and non-convergent/non-finite solves exit with code `6` (`CONVERGED=0`).
 - **Platform:** Standalone macOS Apple Silicon (`arm64`) Mach-O executable using direct XNU `svc #0x80` traps.
 
 ---
@@ -170,14 +200,16 @@ For economies $i, j \in \{0, \dots, N-1\}$ and sectors $s, r \in \{0, \dots, S-1
 ## 7. Reproduce Everything
 
 ```bash
-# Run all 6 local verification gates (emit binary, codesign/nm -u checks, compile 3 C baselines,
-# ruff lint, full pytest parity & ISA suite, and SHA-256 dataset manifest verification):
+# Run all 6 local verification gates (emit binary, codesign/nm -u checks, compile 5 C baselines,
+# ruff lint, full 18-test pytest parity/precision/safety suite, and SHA-256 manifest verification):
 bash scripts/verify.sh
 
-# Re-run paired Apple Silicon benchmarks and regenerate assets/benchmark_hatalgebra.png:
+# Re-run paired Apple Silicon benchmarks (5 trials DEK5; 3 trials DEK100, CP20, CP50)
+# and regenerate benchmarks/results.json + assets/benchmark_hatalgebra.png:
 PYTHONPATH=. uv run --with numpy,scipy,matplotlib python3 benchmarks/run_benchmarks.py
 
-# Rebuild all HATALG01 datasets from scratch from OECD ICIO 2026 (Zenodo 25008797, CC-BY-4.0):
+# Rebuild all HATALG01 datasets from scratch from OECD ICIO 2026 (Zenodo 25008797, CC-BY-4.0).
+# Prerequisites: `Rscript` on PATH (for reading RDS files) + Python `numpy`:
 uv run --with numpy python3 scripts/build_data.py
 ```
 
@@ -185,31 +217,33 @@ uv run --with numpy python3 scripts/build_data.py
 
 ```text
 hatalgebra-silicon/
+├── .gitattributes            # Pins LF line endings for JSON/text and binary for .bin/.png/.jpg
 ├── silicon/
 │   ├── arm64.py              # Raw 32-bit AArch64 + 128-bit NEON FP64 instruction encoder
 │   ├── macho.py              # Raw Mach-O 64-bit emitter + inline SHA-256 LC_CODE_SIGNATURE
-│   ├── math_neon.py          # Zero-libm NEON exp_2d, branchless ln_d, 17-digit formatter
-│   ├── runtime_helpers.py    # Direct XNU svc #0x80 I/O & mmap subroutines
-│   └── kernel_hatalgebra.py  # Emits build/silicon_hatalgebra (16.25 KiB, 1,444 instrs)
+│   ├── math_neon.py          # Zero-libm NEON exp_2d (3.1e-16), guarded ln_d (3.7e-16), formatter
+│   ├── runtime_helpers.py    # Direct XNU svc #0x80 I/O & checked mmap subroutines
+│   └── kernel_hatalgebra.py  # Emits build/silicon_hatalgebra (16.25 KiB, 1,624 instrs)
 ├── baselines/
-│   ├── c/hatalgebra.c        # Matched clang -O3 baseline (libm pow & log-exp modes)
+│   ├── c/hatalgebra.c        # Algorithm-matched clang -O3 baseline (pow, scalar exp, Darwin veclib)
+│   ├── c/hatalgebra_simd.c   # Algorithm-matched clang -O3 baseline with <arm_neon.h> NEON exp_2d
 │   ├── c/hatalgebra_mt.c     # 10-core pthread C baseline for multi-scenario sweeps
 │   └── python/oracle_hatalgebra.py  # Independent NumPy FP64 + scipy.optimize.root oracle
 ├── data/
-│   ├── icio2026_dek1s_96.bin         # 96-econ 1-sector DEK (2008), 5 scenarios
-│   ├── icio2026_dek1s_96_grid100.bin # 96-econ 1-sector DEK (2008), 100-scenario sweep
-│   ├── icio2026_cp20s_65.bin         # 65-econ x 20-sector CP (2015) I-O, 4 scenarios
+│   ├── icio2026_dek1s_96.bin         # 96-econ 1-sector DEK (2008, TiVA VA), 5 scenarios
+│   ├── icio2026_dek1s_96_grid100.bin # 96-econ 1-sector DEK (2008, TiVA VA), 100-scenario sweep
+│   ├── icio2026_cp20s_70.bin         # 70-econ (all 27 EU27) x 20-sector CP (2015) I-O, 4 scenarios
 │   ├── icio2026_cp50s_96.bin         # Full 96-econ x 50-industry OECD ICIO 2026 CP
-│   ├── metadata.json                 # Economy, sector, elasticity & scenario metadata
-│   └── manifest.json                 # SHA-256 & byte-size receipts for all datasets
+│   ├── metadata.json                 # Economy, sector, elasticity crosswalk & scenario metadata
+│   └── manifest.json                 # SHA-256 & byte-size receipts + pinned upstream RDS MD5s
 ├── benchmarks/
-│   ├── run_benchmarks.py     # Paired benchmark harness & chart generator
-│   └── results.json          # Recorded Apple M5 compute-only & end-to-end timings
+│   ├── run_benchmarks.py     # Paired benchmark harness (all 6 engines) & chart generator
+│   └── results.json          # Recorded Apple M5 compute-only, e2e timings & parity receipts
 ├── assets/
 │   ├── header.jpg
 │   └── benchmark_hatalgebra.png
 ├── scripts/
-│   ├── build_data.py         # Reproducible OECD ICIO 2026 -> HATALG01 builder
+│   ├── build_data.py         # Reproducible OECD ICIO 2026 (RDS via Rscript) -> HATALG01 builder
 │   └── verify.sh             # 6-gate local verification pipeline (zero hosted CI)
 └── tests/
     ├── test_arm64_encoder.py
@@ -223,4 +257,5 @@ hatalgebra-silicon/
 - Caliendo, L., & Parro, F. (2015). Estimates of the Trade and Welfare Effects of NAFTA. *Review of Economic Studies*, 82(1), 1–44.
 - Costinot, A., & Rodríguez-Clare, A. (2014). Trade Theory with Numbers: Quantifying the Consequences of Globalization. *Handbook of International Economics*, Vol. 4, 197–261.
 - Simonovska, I., & Waugh, M. E. (2014). The Elasticity of Trade: Estimates and Evidence. *Journal of International Economics*, 92(1), 34–50.
-- OECD (2026). *OECD Inter-Country Input-Output (ICIO) Tables, 2026 edition* (year 2024, CC-BY-4.0 via Zenodo record [25008797](https://zenodo.org/records/25008797), `https://oe.cd/icio`).
+- OECD (2026). *OECD Inter-Country Input-Output (ICIO) Tables, 2026 edition* (year 2024, `https://oe.cd/icio`), accessed via Lila Ballav Bhusal's third-party R/RDS repackaging under CC-BY-4.0 at Zenodo record [25008797](https://zenodo.org/records/25008797).
+- United Nations LDC Portal: [Bangladesh Graduation Status](https://www.un.org/ldcportal/en/content/bangladesh-graduation-status) (graduation scheduled 24 November 2029) & European Union Regulation (EU) [2026/1395](https://eur-lex.europa.eu/eli/reg/2026/1395/oj/eng) (3-year EBA transition period).
