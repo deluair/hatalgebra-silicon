@@ -1,0 +1,126 @@
+{
+  "cpu": "Apple M5",
+  "machine": "arm64",
+  "binary_bytes": 16639,
+  "workloads": {
+    "dek1s_96": {
+      "name": "dek1s_96",
+      "file": "icio2026_dek1s_96.bin",
+      "N": 96,
+      "S": 1,
+      "M": 5,
+      "has_io": false,
+      "trials": 5,
+      "max_residual": 9.776224846258429e-13,
+      "max_rel_err_vs_c_pow": 9.995687824643822e-16,
+      "max_rel_err_vs_python": 8.986560146527752e-16,
+      "compute_ms": {
+        "silicon_arm64": 19.539416666666668,
+        "c_o3_pow": 69.875,
+        "c_o3_logexp": 29.9379999935627,
+        "python_numpy": 47.91574997943826
+      },
+      "e2e_ms": {
+        "silicon_arm64": 23.57579200179316,
+        "c_o3_pow": 74.3467920110561,
+        "c_o3_logexp": 34.38383399043232,
+        "python_numpy": 48.219290998531505
+      },
+      "speedup_compute": {
+        "vs_c_o3_pow": 3.576104711416666,
+        "vs_c_o3_logexp": 1.5321849420732978,
+        "vs_python_numpy": 2.4522610268698704
+      }
+    },
+    "dek1s_96_grid100": {
+      "name": "dek1s_96_grid100",
+      "file": "icio2026_dek1s_96_grid100.bin",
+      "N": 96,
+      "S": 1,
+      "M": 100,
+      "has_io": false,
+      "trials": 3,
+      "max_residual": 9.995034352844368e-13,
+      "max_rel_err_vs_c_pow": 1.4558089972684757e-15,
+      "max_rel_err_vs_python": 1.462358324049647e-15,
+      "compute_ms": {
+        "silicon_arm64": 304.860375,
+        "c_o3_pow": 1302.3610000014305,
+        "c_o3_logexp": 438.6369999945164,
+        "c_o3_mt": 77.03300002217293,
+        "python_numpy": 1046.5009580075275
+      },
+      "e2e_ms": {
+        "silicon_arm64": 308.47024999093264,
+        "c_o3_pow": 1307.0995409798343,
+        "c_o3_logexp": 442.7262920071371,
+        "c_o3_mt": 81.0425829840824,
+        "python_numpy": 1047.2469579835888
+      },
+      "speedup_compute": {
+        "vs_c_o3_pow": 4.271991727365128,
+        "vs_c_o3_logexp": 1.4388127679581724,
+        "vs_python_numpy": 3.4327221371669823,
+        "vs_c_o3_mt_10c": 0.25268288809975037
+      }
+    },
+    "cp20s_65": {
+      "name": "cp20s_65",
+      "file": "icio2026_cp20s_65.bin",
+      "N": 65,
+      "S": 20,
+      "M": 4,
+      "has_io": true,
+      "trials": 3,
+      "max_residual": 9.766703724968666e-13,
+      "max_rel_err_vs_c_pow": 4.462286222839337e-16,
+      "max_rel_err_vs_python": 1.1223465925302337e-15,
+      "compute_ms": {
+        "silicon_arm64": 1006.031625,
+        "c_o3_pow": 3718.1599999964237,
+        "c_o3_logexp": 1972.766999989748,
+        "python_numpy": 2092.49541698955
+      },
+      "e2e_ms": {
+        "silicon_arm64": 1009.4396250206046,
+        "c_o3_pow": 3721.3822079938836,
+        "c_o3_logexp": 1976.1758749955334,
+        "python_numpy": 2092.934875021456
+      },
+      "speedup_compute": {
+        "vs_c_o3_pow": 3.6958679107094907,
+        "vs_c_o3_logexp": 1.9609393491877039,
+        "vs_python_numpy": 2.0799499389390967
+      }
+    },
+    "cp50s_96": {
+      "name": "cp50s_96",
+      "file": "icio2026_cp50s_96.bin",
+      "N": 96,
+      "S": 50,
+      "M": 1,
+      "has_io": true,
+      "trials": 1,
+      "max_residual": 8.567629147801018e-13,
+      "max_rel_err_vs_c_pow": 4.463248923594011e-16,
+      "max_rel_err_vs_python": 4.51172228101017e-16,
+      "compute_ms": {
+        "silicon_arm64": 4318.076041666666,
+        "c_o3_pow": 17486.4280000031,
+        "c_o3_logexp": 9185.766999989748,
+        "python_numpy": 11126.719708001474
+      },
+      "e2e_ms": {
+        "silicon_arm64": 4321.428708994063,
+        "c_o3_pow": 17490.434250008548,
+        "c_o3_logexp": 9190.57612499455,
+        "python_numpy": 11130.033666006057
+      },
+      "speedup_compute": {
+        "vs_c_o3_pow": 4.049587786613825,
+        "vs_c_o3_logexp": 2.1272823617168815,
+        "vs_python_numpy": 2.5767771573811484
+      }
+    }
+  }
+}
