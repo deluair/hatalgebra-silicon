@@ -52,8 +52,9 @@ def emit_exp_2d_preload_regs(asm: Arm64Asm, labels: dict[str, str]) -> None:
     """Hoist ALL hot exp_2d constants into NEON registers before entering an O(N^2) inner loop.
 
     Register map (zero memory loads for constants inside the hot loop!):
-      v12 = c3, v13 = c2, v14 = c1 (1.0),
-      v17 = inv_ln2, v18 = ln2_hi, v19 = ln2_lo, v20 = bias1023 (int64x2),
+      v12 = c3, v13 = c2, v14 = c1 (= c0 = 1.0 = 0x3FF0000000000000 == 1023 << 52!),
+      v17 = inv_ln2, v18 = ln2_hi, v19 = ln2_lo,
+      (v20 left FREE for caller loop-invariant -1.0 / theta[s]!)
       v21 = clamp_lo (-700), v22 = clamp_hi (+700),
       v23..v31 = c12, c11, c10, c9, c8, c7, c6, c5, c4.
     """
@@ -63,7 +64,6 @@ def emit_exp_2d_preload_regs(asm: Arm64Asm, labels: dict[str, str]) -> None:
     asm.ldr_q_lit(17, labels["inv_ln2"])
     asm.ldr_q_lit(18, labels["ln2_hi"])
     asm.ldr_q_lit(19, labels["ln2_lo"])
-    asm.ldr_q_lit(20, labels["bias1023"])
     asm.ldr_q_lit(21, labels["clamp_lo"])
     asm.ldr_q_lit(22, labels["clamp_hi"])
     for idx, k in enumerate(range(12, 3, -1)):  # k = 12..4 -> v23..v31
@@ -73,9 +73,8 @@ def emit_exp_2d_preload_regs(asm: Arm64Asm, labels: dict[str, str]) -> None:
 def emit_exp_2d_inline_hoisted(asm: Arm64Asm, labels: dict[str, str]) -> None:
     """Compute v0.2d = exp(v0.2d) inline with ZERO constant memory loads.
 
-    Assumes v12..v14 and v17..v31 hold preloaded constants from emit_exp_2d_preload_regs.
+    Assumes v12..v14, v17..v19, and v21..v31 hold preloaded constants from emit_exp_2d_preload_regs.
     Clobbers ONLY v0..v5! Zero branches, zero integer registers touched!
-    Minimal uop count maximizes Apple M5 out-of-order loop overlap across iterations.
     """
     # Clamp input to [-700, 700] to avoid exponent wrap-around
     asm.fmax_2d(0, 0, 21)
@@ -84,21 +83,24 @@ def emit_exp_2d_inline_hoisted(asm: Arm64Asm, labels: dict[str, str]) -> None:
     # Range reduction: k = round(x / ln2), r = x - k * LN2_HI - k * LN2_LO
     asm.fmul_2d(1, 0, 17)  # v1 = x * inv_ln2
     asm.frintn_2d(2, 1)  # v2 = round(v1) as FP64
-    asm.fcvtns_2d(3, 1)  # v3 = round(v1) as signed int64
     asm.fmls_2d(0, 2, 18)  # v0 = x - k * LN2_HI
     asm.fmls_2d(0, 2, 19)  # v0 = r = x - k * LN2_HI - k * LN2_LO
 
-    # Degree-12 Horner polynomial with ZERO memory loads (all c12..c0 in registers!)
-    asm.orr_v16b(4, 23, 23)  # v4 = c12
-    cur, nxt = 4, 5
-    for reg_c in (24, 25, 26, 27, 28, 29, 30, 31, 12, 13, 14, 14):  # c11..c1, c0 (c0==c1==1.0)
+    # Degree-12 Horner polynomial with ZERO memory loads (use v23=c12 directly in step 1!)
+    asm.orr_v16b(5, 24, 24)  # v5 = c11
+    asm.fmla_2d(5, 23, 0)  # v5 = c11 + c12 * r
+    cur, nxt = 5, 4
+    regs = (25, 26, 27, 28, 29, 30, 31, 12, 13, 14, 14)  # c10..c1, c0 (c0==c1==1.0)
+    for idx, reg_c in enumerate(regs):
+        if idx == 9:
+            asm.fcvtns_2d(3, 1)  # schedule fcvtns away from frintn (matches Clang schedule)
         asm.orr_v16b(nxt, reg_c, reg_c)
         asm.fmla_2d(nxt, cur, 0)
         cur, nxt = nxt, cur
 
-    # Reconstruct 2^k in IEEE-754 FP64: ((k + 1023) << 52)
-    asm.add_2d(3, 3, 20)
+    # Reconstruct 2^k in IEEE-754 FP64: (k << 52) + (1023 << 52), reusing v14 == 1.0 == 0x3FF0...
     asm.shl_2d_imm(3, 3, 52)
+    asm.add_2d(3, 3, 14)
     asm.fmul_2d(0, cur, 3)
 
 
@@ -182,25 +184,32 @@ def emit_ln_d_subroutine(asm: Arm64Asm, fn_label: str = "_ln_d") -> None:
     asm.mov_imm64(10, 0x3FE6A09E667F3BCD)
     asm.sub(11, 9, 10)  # u = bits(x) - magic
     asm.asr_imm(12, 11, 52)  # x12 = signed int64 exponent k
-    asm.mov_imm64(9, 0x000FFFFFFFFFFFFF)
-    asm.and_reg(11, 11, 9)
+    asm.ubfx(11, 11, 0, 52)  # mask low 52 mantissa bits in 1 instruction
     asm.add(11, 11, 10)  # m_bits
     asm.fmov_d_x(0, 11)  # d0 = m in [sqrt(0.5), sqrt(2))
 
-    # z = (m - 1) / (m + 1), w = z^2 <= 0.02944
+    # z = (m - 1) / (m + 1), w = z^2 <= 0.02944, w2 = w^2
     asm.ldr_d_lit(1, c_one)
     asm.fsub_d(2, 0, 1)
     asm.fadd_d(3, 0, 1)
     asm.fdiv_d(0, 2, 3)  # d0 = z
     asm.fmul_d(1, 0, 0)  # d1 = w = z^2
+    asm.fmul_d(5, 1, 1)  # d5 = w2 = w^2
 
-    # Horner on 1 + w*(1/3 + w*(1/5 + ... + w*(1/19)))
-    asm.ldr_d_lit(2, odd_lbls[0])  # d2 = 1/19
-    for lbl in odd_lbls[1:]:
-        asm.ldr_d_lit(4, lbl)
-        asm.fmadd_d(2, 2, 1, 4)  # d2 = lbl + w * d2
-    asm.ldr_d_lit(4, c_one)
-    asm.fmadd_d(2, 2, 1, 4)  # d2 = 1.0 + w * d2
+    # Even/odd Horner split of 1 + w/3 + w^2/5 + ... + w^9/19 (halves FMA latency chain)
+    # odd_lbls order: [19, 17, 15, 13, 11, 9, 7, 5, 3]
+    asm.ldr_d_lit(3, odd_lbls[0])  # d3 (odd)  = 1/19
+    asm.ldr_d_lit(2, odd_lbls[1])  # d2 (even) = 1/17
+    for idx_o, idx_e in ((2, 3), (4, 5), (6, 7)):
+        asm.ldr_d_lit(4, odd_lbls[idx_o])
+        asm.fmadd_d(3, 3, 5, 4)
+        asm.ldr_d_lit(4, odd_lbls[idx_e])
+        asm.fmadd_d(2, 2, 5, 4)
+    asm.ldr_d_lit(4, odd_lbls[8])  # 1/3
+    asm.fmadd_d(3, 3, 5, 4)
+    asm.ldr_d_lit(4, c_one)  # 1.0
+    asm.fmadd_d(2, 2, 5, 4)
+    asm.fmadd_d(2, 3, 1, 2)  # d2 = even + w * odd
 
     # ln(m) = 2 * z * d2
     asm.fadd_d(0, 0, 0)

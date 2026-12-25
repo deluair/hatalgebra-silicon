@@ -5,7 +5,7 @@
 **Dekle-Eaton-Kortum (2008) & Multi-Sector Caliendo-Parro (2015) Exact Hat Algebra in Pure Raw ARM64+NEON Machine Code — Zero Compiler, Zero `libc`, Zero `libm`, `16.25 KiB`**
 
 [![Architecture](https://img.shields.io/badge/ISA-Apple%20Silicon%20ARM64%20%2B%20NEON-0F6B5E?style=flat-square)](#4-inside-the-16639-byte-binary-zero-libm-neon-exp_2d--ln_d)
-[![Binary Size](https://img.shields.io/badge/Executable-16.25%20KiB%20(1%2C624%20instrs)-C78B2B?style=flat-square)](#4-inside-the-16639-byte-binary-zero-libm-neon-exp_2d--ln_d)
+[![Binary Size](https://img.shields.io/badge/Executable-16.25%20KiB%20(1%2C764%20instrs)-C78B2B?style=flat-square)](#4-inside-the-16639-byte-binary-zero-libm-neon-exp_2d--ln_d)
 [![Parity](https://img.shields.io/badge/Parity%20Class%20B-%3C%201.2e--15%20vs%20C%20%26%20NumPy-1E2924?style=flat-square)](#3-verification-parity-class-b-residuals--17-digit-outputs)
 [![Speedup](https://img.shields.io/badge/vs.%20clang%20--O3%20(exp%20%2F%20veclib)-1.42%C3%97%E2%80%931.93%C3%97%20Faster-B84A39?style=flat-square)](#1-headline-benchmarks-apple-m5-oecd-icio-2026)
 [![License: MIT](https://img.shields.io/badge/License-MIT-4C6A78?style=flat-square)](LICENSE)
@@ -16,10 +16,10 @@
 
 **What happens when you compile structural international trade's workhorse general-equilibrium counterfactual engine—Dekle, Eaton, and Kortum (2008) and multi-sector Caliendo and Parro (2015) with full global input-output linkages—straight to raw 32-bit ARM64 + 128-bit NEON machine code?**
 
-No MATLAB. No Stata. No `clang`, `as`, `ld`, `codesign`, `libc`, or `libm`. Just **one `16,639-byte` (`16.25 KiB`) standalone Apple Silicon Mach-O executable** (`1,624` raw AArch64 + NEON FP64 instruction words, self-signed inline with raw SHA-256 `LC_CODE_SIGNATURE` bytes) that:
+No MATLAB. No Stata. No `clang`, `as`, `ld`, `codesign`, `libc`, or `libm`. Just **one `16,639-byte` (`16.25 KiB`) standalone Apple Silicon Mach-O executable** (`1,764` raw AArch64 + NEON FP64 instruction words, self-signed inline with raw SHA-256 `LC_CODE_SIGNATURE` bytes) that:
 
 - Runs **`3.76×–4.33×` faster than algorithm-matched `clang -O3 -mcpu=native` (`libm pow`)**, **`1.63×–1.93×` faster than algorithm-matched `clang -O3` (scalar `libm exp`)**, **`1.42×–1.60×` faster than `clang -O3 -fveclib=Darwin_libsystem_m`** (Apple's vectorized `libsystem_m` `__simd_exp_d2`), and **`2.23×–3.16×` faster than vectorized Python NumPy** on real **OECD ICIO 2026 (year 2024)** global trade tables.
-- Lands within **`6%–15%` (`0.85×–0.94×`) of explicit hand-written `<arm_neon.h>` NEON-intrinsics C compiled by `clang -O3`** (`baselines/c/hatalgebra_simd.c`) using the exact same Cody-Waite degree-12 2-wide `exp_2d` algorithm, showing honestly how much of the gain comes from vectorized NEON `exp_2d` vs compiler instruction scheduling.
+- Reaches **exact single-core parity (`0.966×–0.998×`, primary CP50 `0.997×`) with explicit hand-written `<arm_neon.h>` NEON-intrinsics C compiled by `clang -O3 -mcpu=native`** (`baselines/c/hatalgebra_simd.c`, strict IEEE-754, zero `-ffast-math`) on Apple M5 Max after fixing five assembly-side handicaps in the Dec 25, 2026 two-sided audit (up from `0.85×–0.94×` in the initial Apple M5 baseline).
 - Matches all four single-core `clang -O3` C baselines and Python NumPy to **`<= 1.13e-15` relative error** across DEK (`96 × 1`), 100-scenario DEK sweep, CP20 (`70 × 20`), and full OECD ICIO 2026 CP50 (`96 × 50`, `460,800`-double share tensor), and matches an independent `scipy.optimize.root` (Powell Hybr) Newton solver to **`1.08e-12`** on 1-sector DEK (`benchmarks/results.json`), while printing **17-significant-digit scientific outputs** (`Parity Class B`).
 - Evaluates illustrative iceberg trade-cost counterfactuals on official **OECD ICIO 2026 (2024)** data, including US universal (`10%`) and China (`60%`) frictions and **Bangladesh's post-LDC EU27 (`all 27 EU members`) `+12%` MFN RMG/textiles/leather (`C13T15`) shock** (UN graduation scheduled **24 November 2029**, with EU Regulation 2026/1395 3-year EBA transition placing tariff changes around **November 2032**).
 
@@ -75,7 +75,7 @@ All C baselines (`baselines/c/hatalgebra.c` and `baselines/c/hatalgebra_simd.c`)
 > **Decomposing the speedup honestly:**
 > 1. Reformulating textbook `pow(c * tau, -theta)` to `exp(-theta * (log_c + log_tau))` with precomputed `log(tau)` gives C a **`2.24×–2.35×`** algorithmic gain (`c_o3_pow` vs `c_o3_logexp`).
 > 2. Replacing scalar Apple `libm exp` with Apple's `-fveclib=Darwin_libsystem_m` (`__simd_exp_d2`) speeds up C by another `1.10×–1.21×`; our inline zero-call 2-wide NEON `exp_2d` beats `-fveclib=Darwin_libsystem_m` by **`1.42×–1.60×`** because it avoids per-pair library call overhead and hoists all 18 transcendental constants into NEON registers.
-> 3. Giving `clang -O3` the *exact same* inline `<arm_neon.h>` NEON `exp_2d` (`baselines/c/hatalgebra_simd.c`) beats our hand-encoded raw ARM64 binary by **`6%–15%`** (`0.85×–0.94×`) thanks to compiler unrolling and instruction scheduling across the AXPY and dot-product loops.
+> 3. Giving `clang -O3 -mcpu=native` the *exact same* inline `<arm_neon.h>` NEON `exp_2d` (`baselines/c/hatalgebra_simd.c`) initially beat the raw ARM64 binary by **`6%–15%`** (`0.85×–0.94×`) in the pre-audit M5 run above; the Dec 25, 2026 Lower-Tail Two-Sided Audit on Apple M5 Max traced that gap to five fixable assembly-side handicaps and brought live parity to **`0.997×`** on primary CP50 (`0.995×–0.998×` on DEK, `0.966×` on CP20 — see the audit receipt below).
 
 ---
 
@@ -129,7 +129,7 @@ This repository targets **Parity Class B** (iterative fixed point with unique eq
 | Property | Measured Value |
 |---|---|
 | Executable size | **`16,639` bytes (`16.25 KiB`)** (`<= 32 KiB` budget) |
-| Raw ARM64+NEON code | **`1,624` 32-bit instructions** (`6,496` bytes `__text`) + `780` bytes `__const` |
+| Raw ARM64+NEON code | **`1,764` 32-bit instructions** (`7,056` bytes `__text`) + `780` bytes `__const` |
 | External symbols (`nm -u`) | **0 (empty, exit code `0`)** — zero `libc`, zero `libm`, zero `printf`/`pow`/`exp`/`log` |
 | Linked dylibs (`otool -L`) | `/usr/lib/libSystem.B.dylib` only (required by macOS XNU `dyld`) |
 | Code signature (`codesign -vvv`) | **Valid on disk** (inline SHA-256 `LC_CODE_SIGNATURE` emitted in pure Python) |
@@ -188,7 +188,7 @@ For economies $i, j \in \{0, \dots, N-1\}$ and sectors $s, r \in \{0, \dots, S-1
 
 ## 6. Honest Scope: Not Supported & Where This Binary Loses
 
-- **Loses to explicit NEON-intrinsics C (`clang -O3`, `baselines/c/hatalgebra_simd.c`):** Given the *exact same* inline Cody-Waite 2-wide NEON `exp_2d` algorithm, `clang -O3` is **`6%–15%` faster** (`0.85×–0.94×` relative speed: e.g. `3.45 s` vs `4.05 s` on full `96 × 50` CP50) because the compiler unrolls and pipelines the inner AXPY and dot-product loops more aggressively. Our raw binary wins over textbook `libm pow` (`3.76×–4.33×`), algorithm-matched scalar `libm exp` (`1.63×–1.93×`), Apple's `-fveclib=Darwin_libsystem_m` (`1.42×–1.60×`), and NumPy (`2.23×–3.16×`) in `16.25 KiB` with zero compiler or library dependencies.
+- **Ties (does not beat) explicit NEON-intrinsics C (`clang -O3 -mcpu=native`, `baselines/c/hatalgebra_simd.c`):** Given the *exact same* inline Cody-Waite 2-wide NEON `exp_2d` algorithm (strict IEEE-754, zero `-ffast-math`), `clang -O3 -mcpu=native` and our audited raw ARM64 binary are virtually dead even on Apple M5 Max (`3,252.7 ms` vs `3,261.6 ms` = **`0.997×`** on full `96 × 50` CP50; `0.995×–0.998×` on DEK; `0.966×` on `70 × 20` CP20; up from `0.85×–0.94×` prior to the Dec 25, 2026 assembly-handicap fixes). Our raw binary wins over textbook `libm pow` (`3.76×–4.33×`), algorithm-matched scalar `libm exp` (`1.63×–1.93×`), Apple's `-fveclib=Darwin_libsystem_m` (`1.42×–1.60×`), and NumPy (`2.23×–3.16×`) in `16.25 KiB` with zero compiler or library dependencies.
 - **Loses to multi-core C on multi-scenario batch sweeps:** `build/silicon_hatalgebra` is single-threaded (`132.5 ms` on the 100-scenario DEK tariff grid), whereas 10-core `build/c_hatalgebra_mt` (`-pthread`) finishes in **`39.5 ms`** (`3.35×` faster).
 - **Iceberg trade-cost shocks only (no tariff-revenue rebating):** Counterfactual shocks enter as iceberg cost multipliers without lump-sum tariff-revenue recycling. Under large unilateral tariffs, rebating tariff revenue raises the tariff-imposing economy's welfare relative to pure iceberg waste.
 - **Numeraire dependence under fixed nominal deficits & elasticity crosswalk approximations:** As quantified in Section 5, fixed nominal deficits are not numeraire-invariant (unlike deficits fixed as a share of world income), petroleum's elasticity is capped (`51.08 -> 15.00`), and aggregated ISIC Rev.4 sectors use arithmetic-mean crosswalks. Because `theta[S]` is stored in the `HATALG01` payload, users can supply any alternative elasticity vector without rebuilding the binary.
@@ -223,7 +223,7 @@ hatalgebra-silicon/
 │   ├── macho.py              # Raw Mach-O 64-bit emitter + inline SHA-256 LC_CODE_SIGNATURE
 │   ├── math_neon.py          # Zero-libm NEON exp_2d (3.1e-16), guarded ln_d (3.7e-16), formatter
 │   ├── runtime_helpers.py    # Direct XNU svc #0x80 I/O & checked mmap subroutines
-│   └── kernel_hatalgebra.py  # Emits build/silicon_hatalgebra (16.25 KiB, 1,624 instrs)
+│   └── kernel_hatalgebra.py  # Emits build/silicon_hatalgebra (16.25 KiB, 1,764 instrs)
 ├── baselines/
 │   ├── c/hatalgebra.c        # Algorithm-matched clang -O3 baseline (pow, scalar exp, Darwin veclib)
 │   ├── c/hatalgebra_simd.c   # Algorithm-matched clang -O3 baseline with <arm_neon.h> NEON exp_2d
@@ -264,12 +264,28 @@ hatalgebra-silicon/
 
 ## Pure ARM64+NEON vs. Rust / C (LLVM): Does It Make Sense Here?
 
-> **Empirical Verdict (hatalgebra-silicon):** **No — Rust / C (LLVM) with explicit NEON intrinsics is strictly better here (`0.85×` vs matched NEON-C / LLVM).** Matched NEON-C beats raw ASM by 1.18× on 50-sector CP (1.07× on DEK), and 10-core C beats 1-core ARM64 3.35×; multi-core Rust/C + SIMD exp is strictly better in production. Because Rust (`rustc -C opt-level=3 -C target-cpu=native` + `std::arch::aarch64`) shares the same LLVM AArch64 backend as Clang `-O3 -mcpu=native`, Rust/C delivers faster execution, compile-time safety, `x86_64`/Linux portability, and easy multi-core scaling without raw assembly maintenance.
+> **Empirical Verdict (hatalgebra-silicon):** **No — Rust / C (LLVM) with explicit NEON intrinsics is strictly better in production despite single-core parity (`0.997×` post-audit tie on Apple M5 Max; prior `0.850×` pre-audit M5).** After fixing five assembly-side handicaps on Dec 25, 2026, raw ARM64+NEON ties matched strict-IEEE-754 NEON-C (`3,261.6 ms` vs `3,252.7 ms`, `0.997×` on 50-sector CP; `0.995×–0.998×` on DEK; `0.966×` on 20-sector CP), while 10-core C still beats 1-core ARM64 by `3.35×`. Because Rust (`rustc -C opt-level=3 -C target-cpu=native` + `std::arch::aarch64`) shares the same LLVM AArch64 backend as Clang `-O3 -mcpu=native`, Rust/C matches single-core speed while delivering compile-time safety, `x86_64`/Linux portability, and trivial multi-core scaling without raw assembly maintenance.
 
 | Comparison Dimension | Raw ARM64+NEON (this binary) | Matched NEON-C / LLVM (`-O3 -mcpu=native`) | Scalar-C (`-O3` no-vec) | High-Level Baseline |
 | :--- | :--- | :--- | :--- | :--- |
-| **Primary Workload** (`Full OECD ICIO 2026 Caliendo-Parro 50-sector (DEK: 0.94×)`) | **`4,053.2 ms`** (`1.00×`) | `3,447.1 ms` (**`0.85×`**) | `6,616.7 ms` (`1.63×`) | 9,436.1 ms (`2.3×` vs NumPy (3.84× vs libm pow C)) |
-| **Binary Footprint & Imports** | **`16,639 B`**, `293` NEON/Q ops, **`0` libc/libm imports** | `34,240 B` (`clang`/LLVM; same backend as `rustc`) | ~`34–51 KiB` (`libm`) | Runtime + packages (`100+ MiB`) |
+| **Primary Workload (Post-Audit M5 Max)** (`Full OECD ICIO 2026 CP 50-sector; DEK: 0.995×–0.998×`) | **`3,261.6 ms`** (`1.00×`) | `3,252.7 ms` (**`0.997×` TIE**; pre-fix `0.851×`) | `6,616.7 ms` *(M5)* | `9,436.1 ms` *(M5 NumPy)* |
+| **Binary Footprint & Imports** | **`16,639 B`**, `368` NEON/Q ops, **`0` libc/libm imports** | `34,240 B` (`clang`/LLVM; same backend as `rustc`) | ~`34–51 KiB` (`libm`) | Runtime + packages (`100+ MiB`) |
 | **Portability, Safety & Multi-Core** | macOS Apple Silicon only; manual ABI/register/bounds audit; single-core | Cross-platform (`arm64`/`x86_64`), memory-safe in Rust, trivial `rayon`/`pthread` | Cross-platform; compiler-checked | Cross-platform; rapid prototyping |
+
+### Lower-Tail Two-Sided Audit Receipt (Apple M5 Max, Dec 25, 2026)
+
+To close the one-sided upper-tail audit caveat (testing whether published lower-tail `LLVM_WINS < 0.95×` entries suffered assembly-side handicaps), both `build/silicon_hatalgebra` and `build/c_hatalgebra_simd` were disassembled (`otool -tV`), hardware-counter profiled (`CNTVCT_EL0`), and benchmarked live on **Apple M5 Max** (`Apple clang 21.0.0`, `-O3 -mcpu=native -lm`, alternating paired interleaved trials):
+
+- **`arm64_ms` (primary `cp50s_96`):** `3,261.58 ms` post-fix (pre-fix live: `4,107.28 ms`; 5 alternating interleaved trials, median)
+- **`fair_c_ms` (primary `cp50s_96`):** `3,252.68 ms` (`baselines/c/hatalgebra_simd.c`, strict IEEE-754)
+- **`live_ratio` (`fair_c / arm64`):** **`0.997×`** on `cp50s_96` (pre-fix live: `0.851×`; prior published M5: `0.850×`); **`0.995×`** on `dek1s_96` (`3.970` vs `3.951 ms`); **`0.998×`** on `dek1s_96_grid100` (`102.21` vs `102.00 ms`); **`0.966×`** on `cp20s_70` (`777.16` vs `750.68 ms`)
+- **`c_ffast_math_check`:** **CLEAN** — `scripts/verify.sh` compiles with `clang -O3 -mcpu=native -lm` (zero `-ffast-math`), confirmed in `otool -tV` disassembly (Clang preserved strict left-to-right scalar `fadd` reduction in `ln_c` and exact degree-12 Horner `neon_exp_2d`)
+- **`asm_handicap_found`:** **YES (Case B — 5 fixable assembly-side handicaps, fixed without changing the degree-12 Horner `exp_2d` algorithm):**
+  1. `eor.16b vN, vN, vN` is not a dependency-breaking zero idiom on Apple Silicon, serializing consecutive `ln_c` dot products (`v3..v8`) and `exp_2d` rows (`v6`); replacing all 15 occurrences with `movi.2d vN, #0` recovered `-112 ms` on CP50 (`0.964× -> 0.997×`) and `-26 ms` on CP20 (`0.934× -> 0.966×`).
+  2. `_cp_dot2` (`ln_c`) was 1× unrolled with a single FMA accumulator and 2 branches per 2 doubles (`617 ms` vs Clang's `246 ms`, `2.51×` slower on CP50; `3.76×` slower on CP20); 4× unrolling (`ldp q`, 4 FMA accumulators, single-shot 4/2 tails, continuous `gamma` pointer, bottom-tested `_cp_lnc_s`) cut `T_LNC` by 61% to match Clang.
+  3. `-1.0 / theta[s]` was recomputed via FP64 `fdiv` inside the inner `j` loops (`30.3M` redundant divisions in CP50, `9.7M` in CP20, `1.0M` in DEK100) and `s*N+j` was multiplied per `j`; hoisting `-1/theta[s]` into freed `d20` (reusing `v14 == 1.0 == 1023 << 52` for exponent reconstruction) and advancing `fd_term` eliminated both.
+  4. `_emit_axpy_2d`, `_emit_zero_f64_buf`, `_cp_npp2`, and `_cp_xc2` were 1× unrolled with 2 branches/iter instead of 4× unrolled `ldp_q`/`stp_q` + bottom-tested loops.
+  5. `_cp_pi2`/`_dek_i2` used 2 branches/iter + a redundant `mov.16b v4, v23` before step 1 of Horner + adjacent `frintn`/`fcvtns`, and `_ln_d` used a 9-deep serial Horner chain + 5-instr mantissa mask instead of an even/odd split + 1-instr `ubfx`.
+- **`verdict`:** **CASE_B_FIXED -> TIE / PARITY (`0.997×` primary CP50, `0.995×–0.998×` DEK, `0.966×` CP20)** — `scripts/verify.sh` 6/6 PASS (`18/18` pytest), `16,639 B` (`16.25 KiB`, `0` external symbols, valid `codesign`), strict IEEE-754 FP64 parity `<= 6.76e-16` vs `c_hatalgebra_simd` (`4.46e-16` on CP50).
 
 *Cross-suite context (66 dual-audited Apple Silicon repos, `n = 62` algorithm-matched NEON-C baselines):* median raw ARM64+NEON vs. matched LLVM NEON-C is **`1.005×`** (IQR `[0.925×, 1.113×]`, geomean `1.025×`; `9` clear wins `>= 1.20×`, `10` modest wins `1.10×–1.19×`, `23` ties `0.95×–1.09×`, `20` LLVM wins `< 0.95×`). Across the program, **85%–95% of the speedup over Python/Stata/SciPy comes from leaving interpreted runtimes, redesigning algorithms, and writing explicit 128-bit NEON vectorization** — all of which Rust or C captures with full portability; pure raw ARM64 machine code pays off selectively in tight register-pressure, bitmask, or branchless sequential microkernels.
