@@ -186,16 +186,19 @@ static int solve_scenario(
     double *out_res
 ) {
     size_t nxs = (size_t)N * S;
-    size_t sxnxn = nxs * N;
 
     double * restrict w = ws->w;
     double * restrict ln_w = ws->ln_w;
     double * restrict y_new = ws->y_new;
     double * restrict ln_P = ws->ln_P;
     double * restrict ln_c = ws->ln_c;
-    double * restrict c_val = ws->c_val;
     double * restrict tmp_v = ws->tmp_v;
+#ifdef USE_LOG_EXP
+    size_t sxnxn = nxs * N;
     double * restrict ln_tau = ws->ln_tau;
+#else
+    double * restrict c_val = ws->c_val;
+#endif
     double * restrict pi_prime = ws->pi_prime;
     double * restrict X = ws->X;
     double * restrict X_new = ws->X_new;
@@ -300,8 +303,11 @@ static int solve_scenario(
                     double th = theta[s];
                     double neg_th = -th;
                     double inv_neg_th = -1.0 / th;
+#ifdef USE_LOG_EXP
                     const double * restrict lnc_s = ln_c + (size_t)s * N;
+#else
                     const double * restrict cv_s = c_val + (size_t)s * N;
+#endif
                     for (uint32_t j = 0; j < N; ++j) {
                         size_t off = ((size_t)s * N + j) * N;
                         const double * restrict pi_row = pi + off;
